@@ -1,0 +1,553 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  buildDefaultOilServices,
+  createSeedFleetState,
+  DEFAULT_SEED_ROUTES,
+} from '../data/seedFleet';
+import type {
+  Driver,
+  FleetState,
+  OilServiceType,
+  RouteMaster,
+  TireHistoryRecord,
+  TirePosition,
+  TireType,
+  Vehicle,
+  WheelConfig,
+} from '../types/fleet';
+import { getExpectedTireSlots } from '../utils/axleLayouts';
+import { todayIsoDate } from '../utils/format';
+import { DEFAULT_TIRE_TARGET_KM } from '../utils/telemetry';
+
+const STORAGE_KEY = 'axle_pulse_fleet_state_v2';
+const LEGACY_STORAGE_KEY = 'axle_pulse_fleet_state_v1';
+
+function loadInitialState(): FleetState {
+  try {
+    const raw =
+      localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) return createSeedFleetState();
+    const parsed = JSON.parse(raw) as Partial<FleetState>;
+    if (!parsed || !Array.isArray(parsed.vehicles) || parsed.vehicles.length === 0) {
+      return createSeedFleetState();
+    }
+    const seed = createSeedFleetState();
+    return {
+      vehicles: parsed.vehicles,
+      routes:
+        Array.isArray(parsed.routes) && parsed.routes.length > 0
+          ? parsed.routes
+          : DEFAULT_SEED_ROUTES.map((r) => ({ ...r })),
+      drivers: Array.isArray(parsed.drivers) ? parsed.drivers : seed.drivers,
+      trips: Array.isArray(parsed.trips) ? parsed.trips : seed.trips,
+      tire_positions: Array.isArray(parsed.tire_positions)
+        ? parsed.tire_positions
+        : seed.tire_positions,
+      tire_history: Array.isArray(parsed.tire_history) ? parsed.tire_history : [],
+      oil_services: Array.isArray(parsed.oil_services)
+        ? parsed.oil_services
+        : seed.oil_services,
+    };
+  } catch {
+    return createSeedFleetState();
+  }
+}
+
+export interface AddVehicleInput {
+  reg_number: string;
+  wheel_config: WheelConfig;
+  current_odometer: number;
+  active_route: string;
+  status: Vehicle['status'];
+  model_name?: string;
+}
+
+export interface ReplaceTiresInput {
+  vehicleId: string;
+  positionIds: string[];
+  tire_type: TireType;
+  brand: string;
+  fitted_odo: number;
+  fitted_date: string;
+  target_km: number;
+}
+
+export interface LogOilServiceInput {
+  serviceId: string;
+  changed_odo: number;
+  changed_date: string;
+  brand_note?: string;
+}
+
+export interface LogTripInput {
+  vehicle_id: string;
+  driver_id?: string;
+  new_driver_name?: string;
+  new_driver_phone?: string;
+  route_id?: string;
+  route: string;
+  start_odo: number;
+  end_odo: number;
+  diesel_liters: number;
+  completed_at: string;
+  notes?: string;
+}
+
+export interface RouteInput {
+  name: string;
+  approx_distance_km: number;
+  target_mileage_kml: number;
+}
+
+interface FleetContextValue {
+  state: FleetState;
+  addVehicle: (input: AddVehicleInput) => Vehicle;
+  updateVehicle: (
+    vehicleId: string,
+    patch: Partial<Omit<Vehicle, 'id'>>
+  ) => void;
+  addRoute: (input: RouteInput) => RouteMaster;
+  updateRoute: (routeId: string, input: RouteInput) => void;
+  deleteRoute: (routeId: string) => void;
+  addDriver: (input: { name: string; phone: string }) => Driver;
+  updateDriver: (driverId: string, input: { name: string; phone: string }) => void;
+  replaceTires: (input: ReplaceTiresInput) => void;
+  updateTireTarget: (positionIds: string[], targetKm: number) => void;
+  logOilService: (input: LogOilServiceInput) => void;
+  updateOilInterval: (serviceId: string, intervalKm: number) => void;
+  logTrip: (input: LogTripInput) => { ok: boolean; error?: string };
+  resetDemoData: () => void;
+}
+
+const FleetContext = createContext<FleetContextValue | null>(null);
+
+function reconcileTiresForVehicle(
+  existingTires: TirePosition[],
+  vehicleId: string,
+  wheelConfig: WheelConfig,
+  currentOdometer: number
+): TirePosition[] {
+  const otherTires = existingTires.filter((t) => t.vehicle_id !== vehicleId);
+  const currentForVehicle = existingTires.filter((t) => t.vehicle_id === vehicleId);
+  const byId = new Map(currentForVehicle.map((t) => [t.id, t]));
+  const expectedSlots = getExpectedTireSlots(vehicleId, wheelConfig);
+  const today = todayIsoDate();
+
+  const nextForVehicle: TirePosition[] = expectedSlots.map((slot) => {
+    const existing = byId.get(slot.id);
+    if (existing) return existing;
+    return {
+      id: slot.id,
+      vehicle_id: vehicleId,
+      axle_id: slot.axle_id,
+      side: slot.side,
+      sub_position: slot.sub_position,
+      pair_id: slot.pair_id,
+      tire_type: 'Original',
+      brand: 'MRF Muscle Lug 295/90R20',
+      fitted_odo: currentOdometer,
+      fitted_date: today,
+      target_km: DEFAULT_TIRE_TARGET_KM.Original,
+    };
+  });
+
+  return [...otherTires, ...nextForVehicle];
+}
+
+export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [state, setState] = useState<FleetState>(loadInitialState);
+
+  // Debounced persistence to avoid blocking animation frames during rapid UI updates
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore storage quota errors in constrained environments
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  const addVehicle = useCallback((input: AddVehicleInput): Vehicle => {
+    const id = `veh-${Date.now().toString(36)}`;
+    const newVehicle: Vehicle = {
+      id,
+      reg_number: input.reg_number.trim().toUpperCase(),
+      wheel_config: input.wheel_config,
+      current_odometer: Math.max(0, Math.round(input.current_odometer)),
+      active_route: input.active_route.trim() || 'Namakkal Yard',
+      status: input.status,
+      model_name: input.model_name?.trim() || undefined,
+    };
+
+    const slots = getExpectedTireSlots(id, newVehicle.wheel_config);
+    const today = todayIsoDate();
+    const newTires: TirePosition[] = slots.map((slot) => ({
+      id: slot.id,
+      vehicle_id: id,
+      axle_id: slot.axle_id,
+      side: slot.side,
+      sub_position: slot.sub_position,
+      pair_id: slot.pair_id,
+      tire_type: 'Original',
+      brand: 'Apollo EnduRace RA',
+      fitted_odo: newVehicle.current_odometer,
+      fitted_date: today,
+      target_km: DEFAULT_TIRE_TARGET_KM.Original,
+    }));
+
+    const newOils = buildDefaultOilServices(newVehicle, {
+      engine_oil: { kmRun: 0, date: today, note: 'Initial fleet onboarding' },
+      crown_oil: { kmRun: 0, date: today, note: 'Initial fleet onboarding' },
+      gearbox_oil: { kmRun: 0, date: today, note: 'Initial fleet onboarding' },
+      wheel_grease: { kmRun: 0, date: today, note: 'Initial fleet onboarding' },
+    });
+
+    setState((prev) => ({
+      ...prev,
+      vehicles: [...prev.vehicles, newVehicle],
+      tire_positions: [...prev.tire_positions, ...newTires],
+      oil_services: [...prev.oil_services, ...newOils],
+    }));
+
+    return newVehicle;
+  }, []);
+
+  const updateVehicle = useCallback(
+    (vehicleId: string, patch: Partial<Omit<Vehicle, 'id'>>) => {
+      setState((prev) => {
+        const existing = prev.vehicles.find((v) => v.id === vehicleId);
+        if (!existing) return prev;
+
+        const updated: Vehicle = {
+          ...existing,
+          ...patch,
+          reg_number:
+            patch.reg_number !== undefined
+              ? patch.reg_number.trim().toUpperCase()
+              : existing.reg_number,
+          current_odometer:
+            patch.current_odometer !== undefined
+              ? Math.max(0, Math.round(patch.current_odometer))
+              : existing.current_odometer,
+        };
+
+        const vehicles = prev.vehicles.map((v) =>
+          v.id === vehicleId ? updated : v
+        );
+
+        const tire_positions =
+          patch.wheel_config && patch.wheel_config !== existing.wheel_config
+            ? reconcileTiresForVehicle(
+                prev.tire_positions,
+                vehicleId,
+                patch.wheel_config,
+                updated.current_odometer
+              )
+            : prev.tire_positions;
+
+        return { ...prev, vehicles, tire_positions };
+      });
+    },
+    []
+  );
+
+  const addRoute = useCallback((input: RouteInput): RouteMaster => {
+    const newRoute: RouteMaster = {
+      id: `rte-${Date.now().toString(36)}`,
+      name: input.name.trim(),
+      approx_distance_km: Math.max(1, Math.round(input.approx_distance_km)),
+      target_mileage_kml: Math.max(0.5, Number(input.target_mileage_kml) || 4.0),
+    };
+    setState((prev) => ({ ...prev, routes: [...prev.routes, newRoute] }));
+    return newRoute;
+  }, []);
+
+  const updateRoute = useCallback((routeId: string, input: RouteInput) => {
+    setState((prev) => ({
+      ...prev,
+      routes: prev.routes.map((r) =>
+        r.id === routeId
+          ? {
+              ...r,
+              name: input.name.trim(),
+              approx_distance_km: Math.max(1, Math.round(input.approx_distance_km)),
+              target_mileage_kml: Math.max(
+                0.5,
+                Number(input.target_mileage_kml) || 4.0
+              ),
+            }
+          : r
+      ),
+    }));
+  }, []);
+
+  const deleteRoute = useCallback((routeId: string) => {
+    setState((prev) => ({
+      ...prev,
+      routes: prev.routes.filter((r) => r.id !== routeId),
+    }));
+  }, []);
+
+  const addDriver = useCallback((input: { name: string; phone: string }): Driver => {
+    const newDriver: Driver = {
+      id: `drv-${Date.now().toString(36)}`,
+      name: input.name.trim(),
+      phone: input.phone.trim() || '+91 —',
+    };
+    setState((prev) => ({ ...prev, drivers: [...prev.drivers, newDriver] }));
+    return newDriver;
+  }, []);
+
+  const updateDriver = useCallback(
+    (driverId: string, input: { name: string; phone: string }) => {
+      setState((prev) => ({
+        ...prev,
+        drivers: prev.drivers.map((d) =>
+          d.id === driverId
+            ? {
+                ...d,
+                name: input.name.trim(),
+                phone: input.phone.trim() || '+91 —',
+              }
+            : d
+        ),
+      }));
+    },
+    []
+  );
+
+  const replaceTires = useCallback((input: ReplaceTiresInput) => {
+    setState((prev) => {
+      const targetIds = new Set(input.positionIds);
+      const removedRecords: TireHistoryRecord[] = [];
+      const safeOdo = Math.max(0, Math.round(input.fitted_odo));
+      const safeTarget = Math.max(1000, Math.round(input.target_km));
+
+      const tire_positions = prev.tire_positions.map((tire) => {
+        if (!targetIds.has(tire.id)) return tire;
+
+        const totalRun = Math.max(0, safeOdo - tire.fitted_odo);
+        removedRecords.push({
+          id: `th-${Date.now().toString(36)}-${tire.sub_position}-${Math.random()
+            .toString(36)
+            .slice(2, 6)}`,
+          vehicle_id: tire.vehicle_id,
+          position_id: tire.id,
+          axle_id: tire.axle_id,
+          side: tire.side,
+          sub_position: tire.sub_position,
+          pair_id: tire.pair_id,
+          tire_type: tire.tire_type,
+          brand: tire.brand,
+          fitted_odo: tire.fitted_odo,
+          removed_odo: safeOdo,
+          total_km_run: totalRun,
+          removed_date: input.fitted_date,
+        });
+
+        return {
+          ...tire,
+          tire_type: input.tire_type,
+          brand: input.brand.trim() || `${input.tire_type} Heavy Duty`,
+          fitted_odo: safeOdo,
+          fitted_date: input.fitted_date,
+          target_km: safeTarget,
+        };
+      });
+
+      return {
+        ...prev,
+        tire_positions,
+        tire_history: [...removedRecords, ...prev.tire_history],
+      };
+    });
+  }, []);
+
+  const updateTireTarget = useCallback(
+    (positionIds: string[], targetKm: number) => {
+      const safeTarget = Math.max(1000, Math.round(targetKm));
+      const idSet = new Set(positionIds);
+      setState((prev) => ({
+        ...prev,
+        tire_positions: prev.tire_positions.map((t) =>
+          idSet.has(t.id) ? { ...t, target_km: safeTarget } : t
+        ),
+      }));
+    },
+    []
+  );
+
+  const logOilService = useCallback((input: LogOilServiceInput) => {
+    setState((prev) => ({
+      ...prev,
+      oil_services: prev.oil_services.map((service) => {
+        if (service.id !== input.serviceId) return service;
+        const safeOdo = Math.max(0, Math.round(input.changed_odo));
+        const newRecord = {
+          id: `os-${Date.now().toString(36)}`,
+          changed_odo: safeOdo,
+          changed_date: input.changed_date,
+          brand_note: input.brand_note?.trim() || undefined,
+        };
+        return {
+          ...service,
+          last_changed_odo: safeOdo,
+          last_changed_date: input.changed_date,
+          history: [newRecord, ...service.history],
+        };
+      }),
+    }));
+  }, []);
+
+  const updateOilInterval = useCallback(
+    (serviceId: string, intervalKm: number) => {
+      const safeInterval = Math.max(1000, Math.round(intervalKm));
+      setState((prev) => ({
+        ...prev,
+        oil_services: prev.oil_services.map((s) =>
+          s.id === serviceId ? { ...s, interval_km: safeInterval } : s
+        ),
+      }));
+    },
+    []
+  );
+
+  const logTrip = useCallback(
+    (input: LogTripInput): { ok: boolean; error?: string } => {
+      const startOdo = Math.round(input.start_odo);
+      const endOdo = Math.round(input.end_odo);
+      const diesel = Number(input.diesel_liters);
+
+      if (!Number.isFinite(startOdo) || startOdo < 0) {
+        return {
+          ok: false,
+          error: 'Starting odometer must be a valid non-negative reading.',
+        };
+      }
+      if (!Number.isFinite(endOdo) || endOdo <= startOdo) {
+        return {
+          ok: false,
+          error: 'Closing odometer must be strictly greater than starting odometer.',
+        };
+      }
+      if (!Number.isFinite(diesel) || diesel <= 0) {
+        return {
+          ok: false,
+          error: 'Total diesel filled must be greater than 0 liters.',
+        };
+      }
+      if (!input.route.trim()) {
+        return { ok: false, error: 'Please select or enter the round-trip route.' };
+      }
+
+      const distance_km = endOdo - startOdo;
+      const avg_mileage = distance_km / diesel;
+
+      let resolvedDriverId = input.driver_id;
+      let newDriver: Driver | null = null;
+
+      if (!resolvedDriverId && input.new_driver_name?.trim()) {
+        resolvedDriverId = `drv-${Date.now().toString(36)}`;
+        newDriver = {
+          id: resolvedDriverId,
+          name: input.new_driver_name.trim(),
+          phone: input.new_driver_phone?.trim() || '+91 —',
+        };
+      }
+
+      if (!resolvedDriverId) {
+        return {
+          ok: false,
+          error: 'Please select a driver or enter a new driver name.',
+        };
+      }
+
+      const tripId = `trip-${Date.now().toString(36)}`;
+
+      setState((prev) => {
+        const drivers = newDriver ? [...prev.drivers, newDriver] : prev.drivers;
+        const matchedRoute =
+          prev.routes.find((r) => r.id === input.route_id) ??
+          prev.routes.find(
+            (r) => r.name.trim().toLowerCase() === input.route.trim().toLowerCase()
+          );
+
+        const trips = [
+          {
+            id: tripId,
+            vehicle_id: input.vehicle_id,
+            driver_id: resolvedDriverId!,
+            route_id: matchedRoute?.id,
+            route: input.route.trim(),
+            start_odo: startOdo,
+            end_odo: endOdo,
+            distance_km,
+            diesel_liters: diesel,
+            avg_mileage,
+            completed_at: input.completed_at,
+            notes: input.notes?.trim() || undefined,
+          },
+          ...prev.trips,
+        ];
+
+        const vehicles = prev.vehicles.map((v) =>
+          v.id === input.vehicle_id
+            ? {
+                ...v,
+                current_odometer: Math.max(v.current_odometer, endOdo),
+                active_route: input.route.trim(),
+              }
+            : v
+        );
+
+        return { ...prev, drivers, trips, vehicles };
+      });
+
+      return { ok: true };
+    },
+    []
+  );
+
+  const resetDemoData = useCallback(() => {
+    const fresh = createSeedFleetState();
+    setState(fresh);
+  }, []);
+
+  return (
+    <FleetContext.Provider
+      value={{
+        state,
+        addVehicle,
+        updateVehicle,
+        addRoute,
+        updateRoute,
+        deleteRoute,
+        addDriver,
+        updateDriver,
+        replaceTires,
+        updateTireTarget,
+        logOilService,
+        updateOilInterval,
+        logTrip,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </FleetContext.Provider>
+  );
+};
+
+export function useFleetStore(): FleetContextValue {
+  const ctx = useContext(FleetContext);
+  if (!ctx) {
+    throw new Error('useFleetStore must be used inside FleetProvider');
+  }
+  return ctx;
+}
+
+export type { OilServiceType };
