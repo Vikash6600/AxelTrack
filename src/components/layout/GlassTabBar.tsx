@@ -1,23 +1,18 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import {
-  BarChart3,
-  Database,
-  Disc,
-  Fuel,
-  LayoutGrid,
-} from 'lucide-react';
+import { BarChart3, Fuel, LayoutGrid, Settings } from 'lucide-react';
 
 export type AppScreenTab =
   | 'home'
-  | 'chassis'
-  | 'insights'
+  | 'manage'
   | 'trips_diesel'
-  | 'masters';
+  | 'insights'
+  | 'masters'
+  | 'settings';
 
 interface GlassTabBarProps {
   activeTab: AppScreenTab;
-  onChangeTab: (tab: AppScreenTab) => void;
+  onChangeTab: (tab: 'home' | 'manage' | 'trips_diesel' | 'insights') => void;
   alertCount?: number;
 }
 
@@ -27,7 +22,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   alertCount = 0,
 }) => {
   const tabs: Array<{
-    id: AppScreenTab;
+    id: 'home' | 'manage' | 'trips_diesel' | 'insights';
     label: string;
     icon: React.ReactNode;
     badge?: number;
@@ -38,15 +33,10 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       icon: <LayoutGrid className="w-[18px] h-[18px]" />,
     },
     {
-      id: 'chassis',
-      label: 'Chassis',
-      icon: <Disc className="w-[18px] h-[18px]" />,
+      id: 'manage',
+      label: 'Manage',
+      icon: <Settings className="w-[18px] h-[18px]" />,
       badge: alertCount > 0 ? alertCount : undefined,
-    },
-    {
-      id: 'insights',
-      label: 'Insights',
-      icon: <BarChart3 className="w-[18px] h-[18px]" />,
     },
     {
       id: 'trips_diesel',
@@ -54,18 +44,18 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       icon: <Fuel className="w-[18px] h-[18px]" />,
     },
     {
-      id: 'masters',
-      label: 'Masters',
-      icon: <Database className="w-[18px] h-[18px]" />,
+      id: 'insights',
+      label: 'Insights',
+      icon: <BarChart3 className="w-[18px] h-[18px]" />,
     },
   ];
 
   return (
     <nav
       aria-label="Primary App Navigation"
-      className="fixed bottom-3.5 left-1/2 -translate-x-1/2 z-40 w-[min(calc(100%-20px),540px)]"
+      className="fixed bottom-3.5 left-1/2 -translate-x-1/2 z-40 w-[min(calc(100%-24px),500px)]"
     >
-      <div className="glass-tab-capsule rounded-full p-1.5 grid grid-cols-5 gap-1">
+      <div className="glass-tab-capsule rounded-full p-1.5 grid grid-cols-4 gap-1">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -76,10 +66,9 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className="relative flex flex-col items-center justify-center py-1.5 px-1 rounded-[22px] transition-transform active:scale-95 cursor-pointer select-none"
             >
-              {/* Sliding Liquid Glass Lens */}
               {isActive && (
                 <motion.div
-                  layoutId="borewiseGlassLens"
+                  layoutId="axleGlassLens"
                   className="absolute inset-0 rounded-[22px]"
                   style={{
                     background: 'var(--glass-fill)',
@@ -104,10 +93,10 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
                 </span>
                 {tab.badge !== undefined && (
                   <span
-                    className="absolute -top-1 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-mono-tabular font-bold flex items-center justify-center"
+                    className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-mono-tabular font-bold flex items-center justify-center"
                     style={{
-                      backgroundColor: 'var(--half)',
-                      color: '#0B0F0E',
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--on-accent)',
                     }}
                   >
                     {tab.badge}
@@ -116,7 +105,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
               </div>
 
               <span
-                className="relative z-10 text-[10px] font-semibold mt-0.5 tracking-tight whitespace-nowrap"
+                className="relative z-10 text-[10px] font-bold mt-0.5 tracking-tight whitespace-nowrap"
                 style={{
                   color: isActive ? 'var(--accent-strong)' : 'var(--ink-muted)',
                 }}

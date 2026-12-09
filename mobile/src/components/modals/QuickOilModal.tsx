@@ -1,0 +1,294 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useEffect, useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useFleetStore } from '../../store/useFleetStore';
+import { useModals } from '../../store/useModals';
+import { useAppTheme } from '../../ui/theme/ThemeProvider';
+import { fonts, radius, space } from '../../ui/theme/theme';
+import { formatKm, todayIsoDate } from '../../utils/format';
+import {
+  computeOilTelemetry,
+  getOilHealthLabel,
+  OIL_SERVICE_META,
+} from '../../utils/telemetry';
+
+export const QuickOilModal: React.FC = () => {
+  const { colors, type } = useAppTheme();
+  const { state, selectedVehicle, logOilService } = useFleetStore();
+  const { quickOilOpen, closeQuickOil } = useModals();
+
+  const vehicleOils = state.oil_services.filter(
+    (o) => o.vehicle_id === selectedVehicle.id
+  );
+
+  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [changedOdo, setChangedOdo] = useState('');
+  const [changedDate, setChangedDate] = useState(todayIsoDate());
+  const [brandNote, setBrandNote] = useState('');
+
+  useEffect(() => {
+    if (quickOilOpen && vehicleOils.length > 0) {
+      const mostDue = [...vehicleOils].sort(
+        (a, b) =>
+          computeOilTelemetry(b, selectedVehicle.current_odometer).percentUsed -
+          computeOilTelemetry(a, selectedVehicle.current_odometer).percentUsed
+      )[0];
+      setSelectedServiceId(mostDue.id);
+      setChangedOdo(String(selectedVehicle.current_odometer));
+      setChangedDate(todayIsoDate());
+      setBrandNote('');
+    }
+  }, [quickOilOpen, selectedVehicle.id]);
+
+  if (!quickOilOpen) return null;
+
+  const handleSave = () => {
+    const odo = Number(changedOdo);
+    if (!selectedServiceId || !Number.isFinite(odo) || odo < 0) return;
+    logOilService({
+      serviceId: selectedServiceId,
+      changed_odo: odo,
+      changed_date: changedDate || todayIsoDate(),
+      brand_note: brandNote.trim() || undefined,
+    });
+    closeQuickOil();
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={closeQuickOil}>
+      <View style={styles.backdrop}>
+        <View
+          style={[
+            styles.sheet,
+            { backgroundColor: colors.surface, borderColor: colors.line },
+          ]}
+        >
+          <View style={[styles.header, { borderBottomColor: colors.line }]}>
+            <View style={styles.headerLeft}>
+              <View
+                style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}
+              >
+                <MaterialCommunityIcons
+                  name="oil"
+                  size={18}
+                  color={colors.accent}
+                />
+              </View>
+              <View>
+                <Text style={type.subtitle}>Log Oil / Grease Service</Text>
+                <Text style={type.caption}>
+                  {selectedVehicle.reg_number} ·{' '}
+                  {formatKm(selectedVehicle.current_odometer)}
+                </Text>
+              </View>
+            </View>
+            <Pressable onPress={closeQuickOil} hitSlop={10}>
+              <MaterialCommunityIcons
+                name="close"
+                size={22}
+                color={colors.inkMuted}
+              />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ gap: space.md, paddingBottom: 24 }}
+          >
+            <View style={styles.grid}>
+              {vehicleOils.map((svc) => {
+                const meta = OIL_SERVICE_META[svc.service_type];
+                const tel = computeOilTelemetry(
+                  svc,
+                  selectedVehicle.current_odometer
+                );
+                const active = svc.id === selectedServiceId;
+                return (
+                  <Pressable
+                    key={svc.id}
+                    onPress={() => setSelectedServiceId(svc.id)}
+                    style={[
+                      styles.gridItem,
+                      {
+                        backgroundColor: active
+                          ? colors.accentSoft
+                          : colors.surfaceMuted,
+                        borderColor: active ? colors.accent : colors.line,
+                      },
+                    ]}
+                  >
+                    <Text style={[type.subtitle, { fontSize: 13 }]}>
+                      {meta.shortLabel}
+                    </Text>
+                    <Text style={[type.caption, { marginTop: 2 }]}>
+                      {Math.round(tel.percentUsed)}% ·{' '}
+                      {getOilHealthLabel(tel.health)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.rowGap}>
+              <View style={styles.flex1}>
+                <Text style={[type.label, { marginBottom: 6 }]}>
+                  Odometer (km)
+                </Text>
+                <TextInput
+                  value={changedOdo}
+                  onChangeText={setChangedOdo}
+                  keyboardType="numeric"
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.line,
+                      color: colors.ink,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={[type.label, { marginBottom: 6 }]}>
+                  Date (YYYY-MM-DD)
+                </Text>
+                <TextInput
+                  value={changedDate}
+                  onChangeText={setChangedDate}
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.line,
+                      color: colors.ink,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>
+                Oil Grade / Bay Note (optional)
+              </Text>
+              <TextInput
+                value={brandNote}
+                onChangeText={setBrandNote}
+                placeholder="e.g. Castrol Vecton 15W-40 + Filters"
+                placeholderTextColor={colors.inkFaint}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.line,
+                    color: colors.ink,
+                  },
+                ]}
+              />
+            </View>
+
+            <Pressable
+              onPress={handleSave}
+              style={[styles.submitBtn, { backgroundColor: colors.accent }]}
+            >
+              <MaterialCommunityIcons
+                name="check-circle-outline"
+                size={18}
+                color={colors.onAccent}
+              />
+              <Text
+                style={{
+                  fontFamily: fonts.bold,
+                  fontSize: 14,
+                  color: colors.onAccent,
+                }}
+              >
+                Save Service
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderWidth: 1,
+    maxHeight: '85%',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: space.lg,
+    borderBottomWidth: 1,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  iconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  gridItem: {
+    width: '48.5%',
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  rowGap: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  flex1: {
+    flex: 1,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+  },
+  submitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+  },
+});

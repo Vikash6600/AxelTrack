@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Check,
   Edit3,
+  History,
   Plus,
   Route,
   Trash2,
@@ -10,12 +11,23 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import type { Driver, RouteMaster, Trip } from '../../types/fleet';
-import { getWheelConfigMeta } from '../../utils/axleLayouts';
+import type {
+  Driver,
+  RouteMaster,
+  TireHistoryRecord,
+  TirePosition,
+  Trip,
+  Vehicle,
+} from '../../types/fleet';
+import {
+  formatTirePositionName,
+  getWheelConfigMeta,
+} from '../../utils/axleLayouts';
 import {
   formatIndianNumber,
   formatKm,
   formatMileage,
+  formatShortDate,
 } from '../../utils/format';
 import {
   computeDriverStats,
@@ -23,12 +35,17 @@ import {
   type VehicleFleetSummary,
 } from '../../utils/telemetry';
 
-type MasterTab = 'routes' | 'drivers' | 'lorries';
+export type MasterTab = 'routes' | 'drivers' | 'lorries' | 'history';
 
 interface MastersPanelProps {
   routes: RouteMaster[];
   drivers: Driver[];
   trips: Trip[];
+  vehicles?: Vehicle[];
+  tirePositions?: TirePosition[];
+  tireHistory?: TireHistoryRecord[];
+  activeSubTab?: MasterTab;
+  onSubTabChange?: (tab: MasterTab) => void;
   summaries: VehicleFleetSummary[];
   onAddRoute: (input: {
     name: string;
@@ -57,6 +74,11 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   routes,
   drivers,
   trips,
+  vehicles = [],
+  tirePositions = [],
+  tireHistory = [],
+  activeSubTab,
+  onSubTabChange,
   summaries,
   onAddRoute,
   onUpdateRoute,
@@ -66,7 +88,12 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   onSelectVehicle,
   onAddVehicle,
 }) => {
-  const [subTab, setSubTab] = useState<MasterTab>('routes');
+  const [internalSubTab, setInternalSubTab] = useState<MasterTab>('lorries');
+  const subTab = activeSubTab ?? internalSubTab;
+  const setSubTab = (t: MasterTab) => {
+    setInternalSubTab(t);
+    onSubTabChange?.(t);
+  };
 
   const [editingRouteId, setEditingRouteId] = useState<string | null>(null);
   const [routeName, setRouteName] = useState('');
@@ -126,13 +153,10 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   };
 
   const subTabs: Array<{ id: MasterTab; label: string; icon: React.ReactNode }> = [
-    { id: 'routes', label: 'Route Master', icon: <Route className="w-3.5 h-3.5" /> },
-    {
-      id: 'drivers',
-      label: 'Driver Master',
-      icon: <UserCheck className="w-3.5 h-3.5" />,
-    },
-    { id: 'lorries', label: 'Lorry Master', icon: <Truck className="w-3.5 h-3.5" /> },
+    { id: 'lorries', label: 'Lorries', icon: <Truck className="w-3.5 h-3.5" /> },
+    { id: 'routes', label: 'Routes', icon: <Route className="w-3.5 h-3.5" /> },
+    { id: 'drivers', label: 'Drivers', icon: <UserCheck className="w-3.5 h-3.5" /> },
+    { id: 'history', label: 'Tyre History', icon: <History className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -145,14 +169,13 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
           Fleet Master Registers
         </h1>
         <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-          Standardize round-trip routes, target km/L benchmarks, drivers &amp;
-          lorries
+          Lorries, routes, target km/L benchmarks, drivers &amp; tyre history
         </p>
       </div>
 
       {/* Sub-navigation with layoutId glass pill */}
       <div
-        className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl border"
+        className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl border"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--line)',
@@ -652,6 +675,63 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* 4. TYRE HISTORY ARCHIVE */}
+      {subTab === 'history' && (
+        <div className="space-y-3">
+          <span
+            className="text-xs font-bold uppercase tracking-wider block"
+            style={{ color: 'var(--ink-muted)' }}
+          >
+            Removed Tyres Archive ({tireHistory.length})
+          </span>
+          {tireHistory.length === 0 ? (
+            <div className="p-5 rounded-2xl liquid-glass text-xs" style={{ color: 'var(--ink-muted)' }}>
+              No removed tyres archived yet.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {tireHistory.map((h) => {
+                const veh = vehicles.find((v) => v.id === h.vehicle_id);
+                const pos = tirePositions.find((t) => t.id === h.position_id);
+                const posLabel =
+                  veh && pos
+                    ? formatTirePositionName(veh.wheel_config, pos, false)
+                    : h.position_id;
+                return (
+                  <div
+                    key={h.id}
+                    className="p-4 rounded-2xl liquid-glass flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold font-mono-tabular" style={{ color: 'var(--ink)' }}>
+                          {veh?.reg_number ?? 'Lorry'} · {h.brand}
+                        </span>
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-strong)',
+                          }}
+                        >
+                          {h.tire_type}
+                        </span>
+                      </div>
+                      <div className="text-[11px] mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+                        {posLabel} · Removed {formatShortDate(h.removed_date)} ({formatKm(h.fitted_odo)} → {formatKm(h.removed_odo)})
+                      </div>
+                    </div>
+                    <div className="text-xs font-bold font-mono-tabular" style={{ color: 'var(--present)' }}>
+                      {formatKm(h.total_km_run)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
