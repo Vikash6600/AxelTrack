@@ -16,7 +16,9 @@ import { QuickTripModal } from '../components/modals/QuickTripModal';
 import { TireReplacementModal } from '../components/modals/TireReplacementModal';
 import { TripDetailModal } from '../components/modals/TripDetailModal';
 import { VehicleConfigModal } from '../components/modals/VehicleConfigModal';
+import { AuthGate } from '../components/auth/AuthGate';
 import { SideMenuDrawer } from '../components/shell/SideMenuDrawer';
+import { AuthProvider } from '../store/useAuth';
 import { FleetProvider } from '../store/useFleetStore';
 import { ModalsProvider } from '../store/useModals';
 import { ShellProvider } from '../store/useShell';
@@ -62,13 +64,17 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <FleetProvider>
-            <ShellProvider>
-              <ModalsProvider>
-                <RootAppShell />
-              </ModalsProvider>
-            </ShellProvider>
-          </FleetProvider>
+          <AuthProvider>
+            <AuthGate>
+              <FleetProvider>
+                <ShellProvider>
+                  <ModalsProvider>
+                    <RootAppShell />
+                  </ModalsProvider>
+                </ShellProvider>
+              </FleetProvider>
+            </AuthGate>
+          </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

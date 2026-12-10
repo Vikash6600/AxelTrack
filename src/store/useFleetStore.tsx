@@ -1,5 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  dispatchMutationRemote,
+  fetchSnapshotRemote,
+  flushOutboxRemote,
+  isApiConfigured,
+  resetDemoRemote,
+  subscribeBackendContext,
+} from '../api/fleetApi';
+import {
   buildDefaultOilServices,
   createSeedFleetState,
   DEFAULT_SEED_ROUTES,
@@ -22,7 +30,22 @@ import { DEFAULT_TIRE_TARGET_KM } from '../utils/telemetry';
 const STORAGE_KEY = 'axle_pulse_fleet_state_v2';
 const LEGACY_STORAGE_KEY = 'axle_pulse_fleet_state_v1';
 
+function createEmptyFleetState(): FleetState {
+  return {
+    vehicles: [],
+    routes: [],
+    drivers: [],
+    trips: [],
+    tire_positions: [],
+    tire_history: [],
+    oil_services: [],
+  };
+}
+
 function loadInitialState(): FleetState {
+  if (isApiConfigured()) {
+    return createEmptyFleetState();
+  }
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ??
@@ -160,6 +183,30 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [state, setState] = useState<FleetState>(loadInitialState);
 
+  useEffect(() => {
+    let cancelled = false;
+    const syncFromRemote = () => {
+      if (!isApiConfigured()) return;
+      flushOutboxRemote()
+        .then(() => fetchSnapshotRemote())
+        .then((snap) => {
+          if (!cancelled && snap?.data && Array.isArray(snap.data.vehicles)) {
+            setState(snap.data);
+          }
+        })
+        .catch(() => {
+          // Offline-first fallback already active
+        });
+    };
+
+    syncFromRemote();
+    const unsub = subscribeBackendContext(syncFromRemote);
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, []);
+
   // Debounced persistence to avoid blocking animation frames during rapid UI updates
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -214,11 +261,13 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
       oil_services: [...prev.oil_services, ...newOils],
     }));
 
+    void dispatchMutationRemote('ADD_VEHICLE', { id, ...input });
     return newVehicle;
   }, []);
 
   const updateVehicle = useCallback(
     (vehicleId: string, patch: Partial<Omit<Vehicle, 'id'>>) => {
+      void dispatchMutationRemote('UPDATE_VEHICLE', { vehicleId, patch });
       setState((prev) => {
         const existing = prev.vehicles.find((v) => v.id === vehicleId);
         if (!existing) return prev;
@@ -264,10 +313,12 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
       target_mileage_kml: Math.max(0.5, Number(input.target_mileage_kml) || 4.0),
     };
     setState((prev) => ({ ...prev, routes: [...prev.routes, newRoute] }));
+    void dispatchMutationRemote('ADD_ROUTE', { id: newRoute.id, ...input });
     return newRoute;
   }, []);
 
   const updateRoute = useCallback((routeId: string, input: RouteInput) => {
+    void dispatchMutationRemote('UPDATE_ROUTE', { routeId, ...input });
     setState((prev) => ({
       ...prev,
       routes: prev.routes.map((r) =>
@@ -287,6 +338,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const deleteRoute = useCallback((routeId: string) => {
+    void dispatchMutationRemote('DELETE_ROUTE', { routeId });
     setState((prev) => ({
       ...prev,
       routes: prev.routes.filter((r) => r.id !== routeId),
@@ -300,11 +352,13 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
       phone: input.phone.trim() || '+91 —',
     };
     setState((prev) => ({ ...prev, drivers: [...prev.drivers, newDriver] }));
+    void dispatchMutationRemote('ADD_DRIVER', { id: newDriver.id, ...input });
     return newDriver;
   }, []);
 
   const updateDriver = useCallback(
     (driverId: string, input: { name: string; phone: string }) => {
+      void dispatchMutationRemote('UPDATE_DRIVER', { driverId, ...input });
       setState((prev) => ({
         ...prev,
         drivers: prev.drivers.map((d) =>
@@ -322,6 +376,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const replaceTires = useCallback((input: ReplaceTiresInput) => {
+    void dispatchMutationRemote('REPLACE_TIRES', { ...input });
     setState((prev) => {
       const targetIds = new Set(input.positionIds);
       const removedRecords: TireHistoryRecord[] = [];
@@ -370,6 +425,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateTireTarget = useCallback(
     (positionIds: string[], targetKm: number) => {
+      void dispatchMutationRemote('UPDATE_TIRE_TARGET', { positionIds, target_km: targetKm });
       const safeTarget = Math.max(1000, Math.round(targetKm));
       const idSet = new Set(positionIds);
       setState((prev) => ({
@@ -383,6 +439,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const logOilService = useCallback((input: LogOilServiceInput) => {
+    void dispatchMutationRemote('LOG_OIL_SERVICE', { ...input });
     setState((prev) => ({
       ...prev,
       oil_services: prev.oil_services.map((service) => {
@@ -406,6 +463,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateOilInterval = useCallback(
     (serviceId: string, intervalKm: number) => {
+      void dispatchMutationRemote('UPDATE_OIL_INTERVAL', { serviceId, interval_km: intervalKm });
       const safeInterval = Math.max(1000, Math.round(intervalKm));
       setState((prev) => ({
         ...prev,
@@ -508,6 +566,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
         return { ...prev, drivers, trips, vehicles };
       });
 
+      void dispatchMutationRemote('LOG_HANDOVER_TRIP', { ...input });
       return { ok: true };
     },
     []
@@ -516,6 +575,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   const resetDemoData = useCallback(() => {
     const fresh = createSeedFleetState();
     setState(fresh);
+    void resetDemoRemote();
   }, []);
 
   return (

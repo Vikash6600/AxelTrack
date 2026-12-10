@@ -132,23 +132,41 @@ export const QuickOilModal: React.FC<QuickOilModalProps> = ({
                       key={svc.id}
                       type="button"
                       onClick={() => setSelectedServiceId(svc.id)}
-                      className="p-2.5 rounded-2xl border text-left transition-all cursor-pointer"
+                      className="p-2.5 rounded-2xl text-left transition-all cursor-pointer"
                       style={{
                         backgroundColor: active
                           ? 'var(--accent-soft)'
-                          : 'var(--surface-muted)',
-                        borderColor: active ? 'var(--accent)' : 'var(--line)',
+                          : 'var(--surface)',
+                        border: active
+                          ? '2px solid var(--accent)'
+                          : '1.5px solid var(--line)',
                       }}
                     >
-                      <div
-                        className="text-xs font-bold"
-                        style={{ color: 'var(--ink)' }}
-                      >
-                        {meta.shortLabel}
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          className="text-xs font-bold"
+                          style={{
+                            color: active
+                              ? 'var(--accent-strong)'
+                              : 'var(--ink)',
+                          }}
+                        >
+                          {meta.shortLabel}
+                        </div>
+                        {active && (
+                          <CheckCircle2
+                            className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: 'var(--accent)' }}
+                          />
+                        )}
                       </div>
                       <div
                         className="text-[10px] font-mono-tabular mt-0.5"
-                        style={{ color: 'var(--ink-muted)' }}
+                        style={{
+                          color: active
+                            ? 'var(--accent-strong)'
+                            : 'var(--ink-muted)',
+                        }}
                       >
                         {Math.round(tel.percentUsed)}% ·{' '}
                         {getOilHealthLabel(tel.health)}

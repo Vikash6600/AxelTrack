@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import type { TirePosition, Vehicle } from '../../types/fleet';
-import { buildChassisGeometry } from '../../utils/axleLayouts';
+import {
+  buildChassisGeometry,
+  type ChassisGeometry,
+} from '../../utils/axleLayouts';
 import { TireUnit } from './TireUnit';
 
 interface LorryVectorSvgProps {
@@ -13,6 +16,342 @@ interface LorryVectorSvgProps {
   onSelectTire: (tire: TirePosition) => void;
 }
 
+/**
+ * Memoized static frame rails, cross-members, driveshaft, fuel tank, battery box & tail lamps.
+ * Prevents rebuilding ~90 SVG nodes when the user selects or deselects tires.
+ */
+const StaticFrameAnatomy = React.memo<{ geom: ChassisGeometry }>(({ geom }) => {
+  const cx = geom.centerX;
+  const crossMemberYs = useMemo(() => {
+    const arr: number[] = [];
+    for (let y = geom.railStartY + 24; y < geom.railEndY - 12; y += 44) {
+      arr.push(y);
+    }
+    return arr;
+  }, [geom.railStartY, geom.railEndY]);
+
+  return (
+    <g pointerEvents="none">
+      {/* Soft under-truck floor shadow */}
+      <ellipse
+        cx={cx}
+        cy={(geom.cabinTopY + geom.railEndY) / 2 + 8}
+        rx={106}
+        ry={(geom.railEndY - geom.cabinTopY) * 0.54}
+        fill="url(#truckShadowGrad)"
+      />
+
+      {/* Steel ladder-frame longitudinal rails */}
+      <motion.rect
+        x={cx - 38}
+        y={geom.railStartY}
+        width={9}
+        rx={2}
+        fill="url(#steelRailGrad)"
+        stroke="#334155"
+        strokeWidth={0.8}
+        initial={{ height: 120 }}
+        animate={{ height: geom.railEndY - geom.railStartY }}
+        transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+      />
+      <motion.rect
+        x={cx + 29}
+        y={geom.railStartY}
+        width={9}
+        rx={2}
+        fill="url(#steelRailGrad)"
+        stroke="#334155"
+        strokeWidth={0.8}
+        initial={{ height: 120 }}
+        animate={{ height: geom.railEndY - geom.railStartY }}
+        transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+      />
+
+      {/* Bolted cross-members */}
+      {crossMemberYs.map((cy) => (
+        <g key={cy}>
+          <rect
+            x={cx - 30}
+            y={cy}
+            width={60}
+            height={6}
+            rx={1}
+            fill="#94A3B8"
+            stroke="#475569"
+            strokeWidth={0.7}
+          />
+          <circle cx={cx - 25} cy={cy + 3} r={1} fill="#334155" />
+          <circle cx={cx + 25} cy={cy + 3} r={1} fill="#334155" />
+        </g>
+      ))}
+
+      {/* Central Propeller / Driveshaft */}
+      <line
+        x1={cx}
+        y1={geom.driveshaftStartY}
+        x2={cx}
+        y2={geom.driveshaftEndY}
+        stroke="#475569"
+        strokeWidth={5.5}
+        strokeLinecap="round"
+      />
+      <line
+        x1={cx - 1}
+        y1={geom.driveshaftStartY + 2}
+        x2={cx - 1}
+        y2={geom.driveshaftEndY - 2}
+        stroke="#CBD5E1"
+        strokeWidth={1.4}
+      />
+
+      {/* Side Diesel Tank (Left Rail) */}
+      <g>
+        <rect
+          x={cx - 66}
+          y={geom.fuelTankY}
+          width={24}
+          height={46}
+          rx={6}
+          fill="var(--surface-muted)"
+          stroke="#64748B"
+          strokeWidth={1.1}
+        />
+        <line
+          x1={cx - 66}
+          y1={geom.fuelTankY + 11}
+          x2={cx - 42}
+          y2={geom.fuelTankY + 11}
+          stroke="var(--accent)"
+          strokeWidth={2}
+        />
+        <line
+          x1={cx - 66}
+          y1={geom.fuelTankY + 35}
+          x2={cx - 42}
+          y2={geom.fuelTankY + 35}
+          stroke="var(--accent)"
+          strokeWidth={2}
+        />
+        <circle cx={cx - 58} cy={geom.fuelTankY + 23} r={3.2} fill="var(--ink-muted)" />
+        <text
+          x={cx - 54}
+          y={geom.fuelTankY + 42.5}
+          textAnchor="middle"
+          fontSize="5.4"
+          fontFamily="JetBrains Mono, monospace"
+          fontWeight="700"
+          fill="var(--ink)"
+        >
+          DIESEL
+        </text>
+      </g>
+
+      {/* Battery Box & Air Reservoirs (Right Rail) */}
+      <g>
+        <rect
+          x={cx + 42}
+          y={geom.batteryBoxY}
+          width={23}
+          height={30}
+          rx={3}
+          fill="#1E293B"
+          stroke="#475569"
+          strokeWidth={1}
+        />
+        <text
+          x={cx + 53.5}
+          y={geom.batteryBoxY + 17}
+          textAnchor="middle"
+          fontSize="5.8"
+          fontFamily="JetBrains Mono, monospace"
+          fontWeight="700"
+          fill="var(--accent)"
+        >
+          24V
+        </text>
+        <rect
+          x={cx + 42}
+          y={geom.batteryBoxY + 34}
+          width={21}
+          height={11}
+          rx={5}
+          fill="#94A3B8"
+          stroke="#475569"
+          strokeWidth={0.9}
+        />
+      </g>
+
+      {/* Rear Bumper & Tail Lamp Clusters */}
+      <g>
+        <rect
+          x={cx - 72}
+          y={geom.railEndY - 2}
+          width={144}
+          height={11}
+          rx={3}
+          fill="#1E293B"
+          stroke="#0F172A"
+          strokeWidth={1}
+        />
+        <rect x={cx - 67} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#EF4444" />
+        <rect x={cx - 49} y={geom.railEndY + 0.5} width={7} height={5.5} rx={1.5} fill="#F59E0B" />
+        <rect x={cx + 42} y={geom.railEndY + 0.5} width={7} height={5.5} rx={1.5} fill="#F59E0B" />
+        <rect x={cx + 51} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#EF4444" />
+        <rect x={cx - 24} y={geom.railEndY + 1} width={48} height={5} rx={1} fill="#334155" />
+      </g>
+    </g>
+  );
+});
+
+const StaticCabinShell = React.memo<{
+  geom: ChassisGeometry;
+  regNumber: string;
+}>(({ geom, regNumber }) => {
+  const cx = geom.centerX;
+  return (
+    <g pointerEvents="none">
+      <path
+        d={`M ${cx - 64} 58 L ${cx - 82} 54 L ${cx - 82} 72 L ${cx - 64} 68`}
+        fill="none"
+        stroke="#334155"
+        strokeWidth={2}
+      />
+      <rect
+        x={cx - 87}
+        y={50}
+        width={7}
+        height={22}
+        rx={2.5}
+        fill="#0D2231"
+        stroke="var(--accent)"
+        strokeWidth={0.9}
+      />
+      <path
+        d={`M ${cx + 64} 58 L ${cx + 82} 54 L ${cx + 82} 72 L ${cx + 64} 68`}
+        fill="none"
+        stroke="#334155"
+        strokeWidth={2}
+      />
+      <rect
+        x={cx + 80}
+        y={50}
+        width={7}
+        height={22}
+        rx={2.5}
+        fill="#0D2231"
+        stroke="var(--accent)"
+        strokeWidth={0.9}
+      />
+
+      <path
+        d={`M ${cx - 56} ${geom.cabinTopY + 12}
+           Q ${cx - 56} ${geom.cabinTopY} ${cx - 38} ${geom.cabinTopY}
+           L ${cx + 38} ${geom.cabinTopY}
+           Q ${cx + 56} ${geom.cabinTopY} ${cx + 56} ${geom.cabinTopY + 12}
+           L ${cx + 62} ${geom.cabinTopY + geom.cabinHeight - 10}
+           Q ${cx + 62} ${geom.cabinTopY + geom.cabinHeight} ${cx + 50} ${geom.cabinTopY + geom.cabinHeight}
+           L ${cx - 50} ${geom.cabinTopY + geom.cabinHeight}
+           Q ${cx - 62} ${geom.cabinTopY + geom.cabinHeight} ${cx - 62} ${geom.cabinTopY + geom.cabinHeight - 10}
+           Z`}
+        fill="url(#cabinBodyGrad)"
+        stroke="var(--accent)"
+        strokeWidth={1.6}
+        fillOpacity={0.94}
+      />
+
+      <rect
+        x={cx - 48}
+        y={geom.cabinTopY - 2}
+        width={16}
+        height={5}
+        rx={2}
+        fill="#E0F2FE"
+        stroke="var(--accent)"
+        strokeWidth={1}
+      />
+      <rect
+        x={cx + 32}
+        y={geom.cabinTopY - 2}
+        width={16}
+        height={5}
+        rx={2}
+        fill="#E0F2FE"
+        stroke="var(--accent)"
+        strokeWidth={1}
+      />
+      <rect
+        x={cx - 24}
+        y={geom.cabinTopY + 1}
+        width={48}
+        height={4.5}
+        rx={2}
+        fill="var(--accent)"
+      />
+
+      <path
+        d={`M ${cx - 48} ${geom.cabinTopY + 16}
+           Q ${cx} ${geom.cabinTopY + 8} ${cx + 48} ${geom.cabinTopY + 16}
+           L ${cx + 44} ${geom.cabinTopY + 38}
+           Q ${cx} ${geom.cabinTopY + 32} ${cx - 44} ${geom.cabinTopY + 38}
+           Z`}
+        fill="url(#windshieldGrad)"
+        stroke="var(--accent)"
+        strokeWidth={0.9}
+      />
+
+      <line
+        x1={cx - 28}
+        y1={geom.cabinTopY + 34}
+        x2={cx - 6}
+        y2={geom.cabinTopY + 21}
+        stroke="rgba(255,255,255,0.28)"
+        strokeWidth={1.1}
+      />
+      <line
+        x1={cx + 8}
+        y1={geom.cabinTopY + 34}
+        x2={cx + 30}
+        y2={geom.cabinTopY + 21}
+        stroke="rgba(255,255,255,0.28)"
+        strokeWidth={1.1}
+      />
+
+      <rect
+        x={cx - 34}
+        y={geom.cabinTopY + 48}
+        width={68}
+        height={38}
+        rx={7}
+        fill="var(--surface)"
+        stroke="var(--line)"
+        strokeWidth={1.1}
+      />
+      <line
+        x1={cx - 24}
+        y1={geom.cabinTopY + 58}
+        x2={cx + 24}
+        y2={geom.cabinTopY + 58}
+        stroke="var(--accent)"
+        strokeWidth={2}
+        strokeLinecap="round"
+        opacity={0.85}
+      />
+      <text
+        x={cx}
+        y={geom.cabinTopY + 76}
+        textAnchor="middle"
+        fontSize="7.5"
+        fontFamily="JetBrains Mono, monospace"
+        fontWeight="700"
+        fill="var(--ink)"
+        letterSpacing="0.08em"
+      >
+        {regNumber}
+      </text>
+    </g>
+  );
+});
+
 const LorryVectorSvgComponent: React.FC<LorryVectorSvgProps> = ({
   vehicle,
   tires,
@@ -21,22 +360,22 @@ const LorryVectorSvgComponent: React.FC<LorryVectorSvgProps> = ({
   justReplacedIds,
   onSelectTire,
 }) => {
-  const geom = buildChassisGeometry(vehicle.wheel_config);
+  const geom = useMemo(
+    () => buildChassisGeometry(vehicle.wheel_config),
+    [vehicle.wheel_config]
+  );
   const hasSelection = selectedTireIds.size > 0;
   const cx = geom.centerX;
 
-  const tiresByAxle = new Map<string, TirePosition[]>();
-  for (const t of tires) {
-    const list = tiresByAxle.get(t.axle_id) ?? [];
-    list.push(t);
-    tiresByAxle.set(t.axle_id, list);
-  }
-
-  // Generate cross-members cleanly between frame rails
-  const crossMemberYs: number[] = [];
-  for (let y = geom.railStartY + 24; y < geom.railEndY - 12; y += 44) {
-    crossMemberYs.push(y);
-  }
+  const tiresByAxle = useMemo(() => {
+    const map = new Map<string, TirePosition[]>();
+    for (const t of tires) {
+      const list = map.get(t.axle_id) ?? [];
+      list.push(t);
+      map.set(t.axle_id, list);
+    }
+    return map;
+  }, [tires]);
 
   return (
     <svg
@@ -47,13 +386,13 @@ const LorryVectorSvgComponent: React.FC<LorryVectorSvgProps> = ({
       <defs>
         {/* Sculpted rubber tire gradient */}
         <linearGradient id="tireRubberGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#1E352B" />
-          <stop offset="35%" stopColor="#0F2119" />
-          <stop offset="65%" stopColor="#1A2F26" />
-          <stop offset="100%" stopColor="#0B1812" />
+          <stop offset="0%" stopColor="#1E293B" />
+          <stop offset="35%" stopColor="#0F172A" />
+          <stop offset="65%" stopColor="#1E293B" />
+          <stop offset="100%" stopColor="#090F1A" />
         </linearGradient>
 
-        {/* Metallic cabin roof gradient (adapts cleanly to Dark/Light theme) */}
+        {/* Metallic cabin roof gradient */}
         <linearGradient id="cabinBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="var(--surface)" />
           <stop offset="55%" stopColor="var(--surface-muted)" />
@@ -62,9 +401,9 @@ const LorryVectorSvgComponent: React.FC<LorryVectorSvgProps> = ({
 
         {/* Panoramic curved windshield gradient */}
         <linearGradient id="windshieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#0A1F16" />
-          <stop offset="45%" stopColor="#163E2E" />
-          <stop offset="100%" stopColor="#081710" />
+          <stop offset="0%" stopColor="#0B1922" />
+          <stop offset="45%" stopColor="#0C4A6E" />
+          <stop offset="100%" stopColor="#09131D" />
         </linearGradient>
 
         {/* Steel ladder frame gradient */}
@@ -74,207 +413,29 @@ const LorryVectorSvgComponent: React.FC<LorryVectorSvgProps> = ({
           <stop offset="100%" stopColor="#475569" />
         </linearGradient>
 
-        {/* Green spotlight under selected wheel */}
+        {/* Cyan spotlight under selected wheel */}
         <radialGradient id="selectedTireSpotlight" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#10B981" stopOpacity="0.45" />
-          <stop offset="65%" stopColor="#10B981" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+          <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.45" />
+          <stop offset="65%" stopColor="#0EA5E9" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
         </radialGradient>
-
-        {/* Vertical laser scan gradient */}
-        <linearGradient id="laserSweepGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#10B981" stopOpacity="0" />
-          <stop offset="50%" stopColor="#10B981" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-        </linearGradient>
 
         {/* Soft under-truck shadow */}
         <radialGradient id="truckShadowGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#0A1F16" stopOpacity="0.16" />
-          <stop offset="70%" stopColor="#0A1F16" stopOpacity="0.06" />
-          <stop offset="100%" stopColor="#0A1F16" stopOpacity="0" />
+          <stop offset="0%" stopColor="#0B1922" stopOpacity="0.16" />
+          <stop offset="70%" stopColor="#0B1922" stopOpacity="0.06" />
+          <stop offset="100%" stopColor="#0B1922" stopOpacity="0" />
         </radialGradient>
       </defs>
 
       {/* Animated truck drive-in entrance when switching lorry or wheel config */}
       <motion.g
         key={`${vehicle.id}-${vehicle.wheel_config}`}
-        initial={{ y: 34, opacity: 0 }}
+        initial={{ y: 24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 170, damping: 22 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       >
-        {/* Soft under-truck floor shadow */}
-        <ellipse
-          cx={cx}
-          cy={(geom.cabinTopY + geom.railEndY) / 2 + 8}
-          rx={106}
-          ry={(geom.railEndY - geom.cabinTopY) * 0.54}
-          fill="url(#truckShadowGrad)"
-        />
-
-        {/* Steel ladder-frame longitudinal rails */}
-        <motion.rect
-          x={cx - 38}
-          y={geom.railStartY}
-          width={9}
-          rx={2}
-          fill="url(#steelRailGrad)"
-          stroke="#334155"
-          strokeWidth={0.8}
-          initial={{ height: 120 }}
-          animate={{ height: geom.railEndY - geom.railStartY }}
-          transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-        />
-        <motion.rect
-          x={cx + 29}
-          y={geom.railStartY}
-          width={9}
-          rx={2}
-          fill="url(#steelRailGrad)"
-          stroke="#334155"
-          strokeWidth={0.8}
-          initial={{ height: 120 }}
-          animate={{ height: geom.railEndY - geom.railStartY }}
-          transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-        />
-
-        {/* Bolted cross-members */}
-        {crossMemberYs.map((cy) => (
-          <g key={cy}>
-            <rect
-              x={cx - 30}
-              y={cy}
-              width={60}
-              height={6}
-              rx={1}
-              fill="#94A3B8"
-              stroke="#475569"
-              strokeWidth={0.7}
-            />
-            <circle cx={cx - 25} cy={cy + 3} r={1} fill="#334155" />
-            <circle cx={cx + 25} cy={cy + 3} r={1} fill="#334155" />
-          </g>
-        ))}
-
-        {/* Central Propeller / Driveshaft */}
-        <line
-          x1={cx}
-          y1={geom.driveshaftStartY}
-          x2={cx}
-          y2={geom.driveshaftEndY}
-          stroke="#475569"
-          strokeWidth={5.5}
-          strokeLinecap="round"
-        />
-        <line
-          x1={cx - 1}
-          y1={geom.driveshaftStartY + 2}
-          x2={cx - 1}
-          y2={geom.driveshaftEndY - 2}
-          stroke="#CBD5E1"
-          strokeWidth={1.4}
-        />
-
-        {/* Side Diesel Tank (Left Rail) */}
-        <g>
-          <rect
-            x={cx - 66}
-            y={geom.fuelTankY}
-            width={24}
-            height={46}
-            rx={6}
-            fill="var(--surface-muted)"
-            stroke="#64748B"
-            strokeWidth={1.1}
-          />
-          {/* Tank straps */}
-          <line
-            x1={cx - 66}
-            y1={geom.fuelTankY + 11}
-            x2={cx - 42}
-            y2={geom.fuelTankY + 11}
-            stroke="var(--accent)"
-            strokeWidth={2}
-          />
-          <line
-            x1={cx - 66}
-            y1={geom.fuelTankY + 35}
-            x2={cx - 42}
-            y2={geom.fuelTankY + 35}
-            stroke="var(--accent)"
-            strokeWidth={2}
-          />
-          <circle cx={cx - 58} cy={geom.fuelTankY + 23} r={3.2} fill="var(--ink-muted)" />
-          <text
-            x={cx - 54}
-            y={geom.fuelTankY + 42.5}
-            textAnchor="middle"
-            fontSize="5.4"
-            fontFamily="JetBrains Mono, monospace"
-            fontWeight="700"
-            fill="var(--ink)"
-          >
-            DIESEL
-          </text>
-        </g>
-
-        {/* Battery Box & Air Reservoirs (Right Rail) */}
-        <g>
-          <rect
-            x={cx + 42}
-            y={geom.batteryBoxY}
-            width={23}
-            height={30}
-            rx={3}
-            fill="#1E293B"
-            stroke="#475569"
-            strokeWidth={1}
-          />
-          <text
-            x={cx + 53.5}
-            y={geom.batteryBoxY + 17}
-            textAnchor="middle"
-            fontSize="5.8"
-            fontFamily="JetBrains Mono, monospace"
-            fontWeight="700"
-            fill="#34D399"
-          >
-            24V
-          </text>
-          {/* Twin air brake tanks */}
-          <rect
-            x={cx + 42}
-            y={geom.batteryBoxY + 34}
-            width={21}
-            height={11}
-            rx={5}
-            fill="#94A3B8"
-            stroke="#475569"
-            strokeWidth={0.9}
-          />
-        </g>
-
-        {/* Rear Bumper & Tail Lamp Clusters */}
-        <g>
-          <rect
-            x={cx - 72}
-            y={geom.railEndY - 2}
-            width={144}
-            height={11}
-            rx={3}
-            fill="#1E293B"
-            stroke="#0A1F16"
-            strokeWidth={1}
-          />
-          {/* Left tail lamp */}
-          <rect x={cx - 67} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#EF4444" />
-          <rect x={cx - 49} y={geom.railEndY + 0.5} width={7} height={5.5} rx={1.5} fill="#F59E0B" />
-          {/* Right tail lamp */}
-          <rect x={cx + 42} y={geom.railEndY + 0.5} width={7} height={5.5} rx={1.5} fill="#F59E0B" />
-          <rect x={cx + 51} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#EF4444" />
-          {/* Mudflap / Registration bar */}
-          <rect x={cx - 24} y={geom.railEndY + 1} width={48} height={5} rx={1} fill="#334155" />
-        </g>
+        <StaticFrameAnatomy geom={geom} />
 
         {/* Axles & Sculpted Tires with staggered spring lock-in */}
         {geom.axles.map((axle, axleIndex) => {
@@ -466,155 +627,7 @@ const LorryVectorSvgComponent: React.FC<LorryVectorSvgProps> = ({
           );
         })}
 
-        {/* Aerodynamic Front Cabin (Rendered slightly translucent/crisp over steer-1 axle beam) */}
-        <g pointerEvents="none">
-          {/* Side Wing Mirrors */}
-          <path
-            d={`M ${cx - 64} 58 L ${cx - 82} 54 L ${cx - 82} 72 L ${cx - 64} 68`}
-            fill="none"
-            stroke="#334155"
-            strokeWidth={2}
-          />
-          <rect
-            x={cx - 87}
-            y={50}
-            width={7}
-            height={22}
-            rx={2.5}
-            fill="#0A1F16"
-            stroke="#10B981"
-            strokeWidth={0.9}
-          />
-          <path
-            d={`M ${cx + 64} 58 L ${cx + 82} 54 L ${cx + 82} 72 L ${cx + 64} 68`}
-            fill="none"
-            stroke="#334155"
-            strokeWidth={2}
-          />
-          <rect
-            x={cx + 80}
-            y={50}
-            width={7}
-            height={22}
-            rx={2.5}
-            fill="#0A1F16"
-            stroke="#10B981"
-            strokeWidth={0.9}
-          />
-
-          {/* Main Cabin Shell */}
-          <path
-            d={`M ${cx - 56} ${geom.cabinTopY + 12}
-               Q ${cx - 56} ${geom.cabinTopY} ${cx - 38} ${geom.cabinTopY}
-               L ${cx + 38} ${geom.cabinTopY}
-               Q ${cx + 56} ${geom.cabinTopY} ${cx + 56} ${geom.cabinTopY + 12}
-               L ${cx + 62} ${geom.cabinTopY + geom.cabinHeight - 10}
-               Q ${cx + 62} ${geom.cabinTopY + geom.cabinHeight} ${cx + 50} ${geom.cabinTopY + geom.cabinHeight}
-               L ${cx - 50} ${geom.cabinTopY + geom.cabinHeight}
-               Q ${cx - 62} ${geom.cabinTopY + geom.cabinHeight} ${cx - 62} ${geom.cabinTopY + geom.cabinHeight - 10}
-               Z`}
-            fill="url(#cabinBodyGrad)"
-            stroke="#059669"
-            strokeWidth={1.6}
-            fillOpacity={0.92}
-          />
-
-          {/* Front Headlamps & Glow */}
-          <rect
-            x={cx - 48}
-            y={geom.cabinTopY - 2}
-            width={16}
-            height={5}
-            rx={2}
-            fill="#ECFDF5"
-            stroke="#10B981"
-            strokeWidth={1}
-          />
-          <rect
-            x={cx + 32}
-            y={geom.cabinTopY - 2}
-            width={16}
-            height={5}
-            rx={2}
-            fill="#ECFDF5"
-            stroke="#10B981"
-            strokeWidth={1}
-          />
-
-          {/* Front Emerald Grille Accent */}
-          <rect
-            x={cx - 24}
-            y={geom.cabinTopY + 1}
-            width={48}
-            height={4.5}
-            rx={2}
-            fill="#059669"
-          />
-
-          {/* Curved Windshield */}
-          <path
-            d={`M ${cx - 48} ${geom.cabinTopY + 16}
-               Q ${cx} ${geom.cabinTopY + 8} ${cx + 48} ${geom.cabinTopY + 16}
-               L ${cx + 44} ${geom.cabinTopY + 38}
-               Q ${cx} ${geom.cabinTopY + 32} ${cx - 44} ${geom.cabinTopY + 38}
-               Z`}
-            fill="url(#windshieldGrad)"
-            stroke="#34D399"
-            strokeWidth={0.9}
-          />
-
-          {/* Windshield wiper lines */}
-          <line
-            x1={cx - 28}
-            y1={geom.cabinTopY + 34}
-            x2={cx - 6}
-            y2={geom.cabinTopY + 21}
-            stroke="rgba(255,255,255,0.28)"
-            strokeWidth={1.1}
-          />
-          <line
-            x1={cx + 8}
-            y1={geom.cabinTopY + 34}
-            x2={cx + 30}
-            y2={geom.cabinTopY + 21}
-            stroke="rgba(255,255,255,0.28)"
-            strokeWidth={1.1}
-          />
-
-          {/* Roof Air Deflector / Sleeper Hatch */}
-          <rect
-            x={cx - 34}
-            y={geom.cabinTopY + 48}
-            width={68}
-            height={38}
-            rx={7}
-            fill="var(--surface)"
-            stroke="var(--line)"
-            strokeWidth={1.1}
-          />
-          <line
-            x1={cx - 24}
-            y1={geom.cabinTopY + 58}
-            x2={cx + 24}
-            y2={geom.cabinTopY + 58}
-            stroke="var(--accent)"
-            strokeWidth={2}
-            strokeLinecap="round"
-            opacity={0.85}
-          />
-          <text
-            x={cx}
-            y={geom.cabinTopY + 76}
-            textAnchor="middle"
-            fontSize="7.5"
-            fontFamily="JetBrains Mono, monospace"
-            fontWeight="700"
-            fill="var(--ink)"
-            letterSpacing="0.08em"
-          >
-            {vehicle.reg_number}
-          </text>
-        </g>
+        <StaticCabinShell geom={geom} regNumber={vehicle.reg_number} />
       </motion.g>
     </svg>
   );

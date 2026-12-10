@@ -45,7 +45,7 @@ export default function TripsScreen() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return state.trips.filter((t) => {
-      if (scope === 'selected' && t.vehicle_id !== selectedVehicle.id) {
+      if (scope === 'selected' && selectedVehicle && t.vehicle_id !== selectedVehicle.id) {
         return false;
       }
       if (driverFilter !== 'all' && t.driver_id !== driverFilter) {
@@ -61,7 +61,7 @@ export default function TripsScreen() {
         (t.notes?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [state.trips, scope, selectedVehicle.id, driverFilter, search, vehMap, drvMap]);
+  }, [state.trips, scope, selectedVehicle, driverFilter, search, vehMap, drvMap]);
 
   const totals = useMemo(() => {
     const dist = filtered.reduce((s, t) => s + Math.max(0, t.distance_km), 0);
@@ -210,7 +210,7 @@ export default function TripsScreen() {
                   },
                 ]}
               >
-                {selectedVehicle.reg_number}
+                {selectedVehicle?.reg_number ?? 'Current Lorry'}
               </Text>
             </Pressable>
           </View>
@@ -228,14 +228,26 @@ export default function TripsScreen() {
               {
                 backgroundColor:
                   driverFilter === 'all'
-                    ? colors.accentSoft
-                    : colors.surfaceMuted,
+                    ? colors.accent
+                    : colors.surface,
                 borderColor:
                   driverFilter === 'all' ? colors.accent : colors.line,
               },
             ]}
           >
-            <Text style={type.caption}>All Drivers</Text>
+            <Text
+              style={[
+                type.caption,
+                {
+                  fontFamily:
+                    driverFilter === 'all' ? fonts.bold : fonts.semibold,
+                  color:
+                    driverFilter === 'all' ? colors.onAccent : colors.ink,
+                },
+              ]}
+            >
+              All Drivers
+            </Text>
           </Pressable>
           {state.drivers.map((d) => {
             const active = driverFilter === d.id;
@@ -247,13 +259,23 @@ export default function TripsScreen() {
                   styles.filterChip,
                   {
                     backgroundColor: active
-                      ? colors.accentSoft
-                      : colors.surfaceMuted,
+                      ? colors.accent
+                      : colors.surface,
                     borderColor: active ? colors.accent : colors.line,
                   },
                 ]}
               >
-                <Text style={type.caption}>{d.name}</Text>
+                <Text
+                  style={[
+                    type.caption,
+                    {
+                      fontFamily: active ? fonts.bold : fonts.semibold,
+                      color: active ? colors.onAccent : colors.ink,
+                    },
+                  ]}
+                >
+                  {d.name}
+                </Text>
               </Pressable>
             );
           })}

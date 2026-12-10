@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useSyncExternalStore } from 'react';
+import { dispatchMutationRemote } from '../api/fleetApi';
 
 export type HomeSectionId =
   | 'heroMileage'
@@ -76,6 +77,7 @@ function hydrate() {
 export function setHomeSection(id: HomeSectionId, visible: boolean): void {
   state = { ...state, [id]: visible };
   AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+  void dispatchMutationRemote('UPDATE_PREFERENCES', { home_sections: state });
   emit();
 }
 
@@ -86,6 +88,7 @@ export function toggleHomeSection(id: HomeSectionId): void {
 export function resetHomeSections(): void {
   state = { ...DEFAULT_SECTIONS };
   AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+  void dispatchMutationRemote('UPDATE_PREFERENCES', { home_sections: state });
   emit();
 }
 

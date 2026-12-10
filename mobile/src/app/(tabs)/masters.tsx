@@ -133,7 +133,7 @@ export default function MastersScreen() {
               onPress={() => setSubTab(t.id)}
               style={[
                 styles.segItem,
-                active && { backgroundColor: colors.accentSoft },
+                active && { backgroundColor: colors.accent },
               ]}
             >
               <Text
@@ -141,7 +141,7 @@ export default function MastersScreen() {
                   type.caption,
                   {
                     fontFamily: fonts.bold,
-                    color: active ? colors.accentStrong : colors.inkMuted,
+                    color: active ? colors.onAccent : colors.inkMuted,
                   },
                 ]}
               >

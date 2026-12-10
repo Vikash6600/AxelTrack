@@ -16,7 +16,7 @@ interface GlassTabBarProps {
   alertCount?: number;
 }
 
-export const GlassTabBar: React.FC<GlassTabBarProps> = ({
+export const GlassTabBar: React.FC<GlassTabBarProps> = React.memo(({
   activeTab,
   onChangeTab,
   alertCount = 0,
@@ -118,4 +118,4 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       </div>
     </nav>
   );
-};
+});

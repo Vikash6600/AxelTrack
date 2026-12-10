@@ -1,11 +1,15 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LorryChassisBay } from '../../components/chassis/LorryChassisBay';
 import { OilTrackerSection } from '../../components/inspector/OilTrackerSection';
 import { TireInspectorCard } from '../../components/inspector/TireInspectorCard';
 import { ScrollHeader } from '../../components/shell/ScrollHeader';
+import {
+  setFocusedTireId,
+  useFocusedTireId,
+} from '../../store/tireFocusStore';
 import { useFleetStore } from '../../store/useFleetStore';
 import { useModals } from '../../store/useModals';
 import { useShell } from '../../store/useShell';
@@ -21,31 +25,41 @@ export default function ManagementScreen() {
     state,
     selectedVehicle,
     selectVehicle,
-    focusedTireId,
-    setFocusedTireId,
     updateTireTarget,
     logOilService,
     updateOilInterval,
   } = useFleetStore();
+  const focusedTireId = useFocusedTireId();
   const { openReplaceTire, openVehicleModal } = useModals();
   const { managementSubTab, setManagementSubTab } = useShell();
 
   const [pairMode, setPairMode] = useState(true);
-  const wheelMeta = getWheelConfigMeta(selectedVehicle.wheel_config);
+  const wheelMeta = selectedVehicle
+    ? getWheelConfigMeta(selectedVehicle.wheel_config)
+    : null;
 
   const vehicleTires = useMemo(
-    () => state.tire_positions.filter((t) => t.vehicle_id === selectedVehicle.id),
-    [state.tire_positions, selectedVehicle.id]
+    () =>
+      selectedVehicle
+        ? state.tire_positions.filter((t) => t.vehicle_id === selectedVehicle.id)
+        : [],
+    [state.tire_positions, selectedVehicle]
   );
 
   const vehicleHistory = useMemo(
-    () => state.tire_history.filter((h) => h.vehicle_id === selectedVehicle.id),
-    [state.tire_history, selectedVehicle.id]
+    () =>
+      selectedVehicle
+        ? state.tire_history.filter((h) => h.vehicle_id === selectedVehicle.id)
+        : [],
+    [state.tire_history, selectedVehicle]
   );
 
   const vehicleOils = useMemo(
-    () => state.oil_services.filter((o) => o.vehicle_id === selectedVehicle.id),
-    [state.oil_services, selectedVehicle.id]
+    () =>
+      selectedVehicle
+        ? state.oil_services.filter((o) => o.vehicle_id === selectedVehicle.id)
+        : [],
+    [state.oil_services, selectedVehicle]
   );
 
   const selectedTires = useMemo(() => {
@@ -62,6 +76,71 @@ export default function ManagementScreen() {
     () => new Set(selectedTires.map((t) => t.id)),
     [selectedTires]
   );
+
+  const handleSelectTire = useCallback(
+    (tire: { id: string }) => setFocusedTireId(tire.id),
+    []
+  );
+
+  const handleClearSelection = useCallback(
+    () => setFocusedTireId(null),
+    []
+  );
+
+  const handleSwitchToSingleMode = useCallback(() => setPairMode(false), []);
+
+  const handleOpenReplace = useCallback(() => {
+    if (selectedTires.length > 0) {
+      openReplaceTire(selectedTires, pairMode);
+    }
+  }, [selectedTires, openReplaceTire, pairMode]);
+
+  if (!selectedVehicle || !wheelMeta) {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.bg }}
+        contentContainerStyle={{
+          padding: space.lg,
+          paddingBottom: insets.bottom + 112,
+          gap: space.md,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <ScrollHeader caption="AxlePulse" label="Management" />
+        <View
+          style={{
+            marginTop: space.xl,
+            padding: space.xl,
+            borderRadius: radius.xl,
+            borderWidth: 1,
+            borderColor: colors.line,
+            backgroundColor: colors.surface,
+            alignItems: 'center',
+            gap: space.sm,
+          }}
+        >
+          <Text style={type.subtitle}>No Lorries Added Yet</Text>
+          <Text style={[type.caption, { textAlign: 'center' }]}>
+            Add your first 10W–16W lorry to inspect axle tyres, oil intervals, and trips.
+          </Text>
+          <Pressable
+            onPress={() => openVehicleModal('add')}
+            style={{
+              marginTop: space.sm,
+              paddingHorizontal: 18,
+              paddingVertical: 11,
+              borderRadius: radius.md,
+              backgroundColor: colors.accent,
+            }}
+          >
+            <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: colors.onAccent }}>
+              + Add First Lorry
+            </Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -120,7 +199,7 @@ export default function ManagementScreen() {
               style={[
                 styles.lorryChip,
                 {
-                  backgroundColor: active ? colors.accentSoft : colors.surface,
+                  backgroundColor: active ? colors.accent : colors.surface,
                   borderColor: active ? colors.accent : colors.line,
                 },
               ]}
@@ -129,7 +208,7 @@ export default function ManagementScreen() {
                 style={{
                   fontFamily: fonts.bold,
                   fontSize: 11,
-                  color: active ? colors.accentStrong : colors.ink,
+                  color: active ? colors.onAccent : colors.ink,
                 }}
               >
                 {v.reg_number} · {m.badge}
@@ -189,8 +268,8 @@ export default function ManagementScreen() {
             selectedTireIds={selectedTireIds}
             pairMode={pairMode}
             onTogglePairMode={setPairMode}
-            onSelectTire={(tire) => setFocusedTireId(tire.id)}
-            onClearSelection={() => setFocusedTireId(null)}
+            onSelectTire={handleSelectTire}
+            onClearSelection={handleClearSelection}
           />
 
           <TireInspectorCard
@@ -199,13 +278,9 @@ export default function ManagementScreen() {
             selectedTires={selectedTires}
             tireHistory={vehicleHistory}
             pairMode={pairMode}
-            onSwitchToSingleMode={() => setPairMode(false)}
-            onSelectTireFromWatchlist={(tire) => setFocusedTireId(tire.id)}
-            onOpenReplace={() => {
-              if (selectedTires.length > 0) {
-                openReplaceTire(selectedTires, pairMode);
-              }
-            }}
+            onSwitchToSingleMode={handleSwitchToSingleMode}
+            onSelectTireFromWatchlist={handleSelectTire}
+            onOpenReplace={handleOpenReplace}
             onUpdateTargetKm={updateTireTarget}
           />
         </View>

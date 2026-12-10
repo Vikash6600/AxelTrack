@@ -134,7 +134,7 @@ export const AppTopBar: React.FC<{
   const insets = useSafeAreaInsets();
   const { colors, scheme, toggleScheme, type } = useAppTheme();
   const { selectedVehicle, selectedSummary, resetDemoData } = useFleetStore();
-  const meta = getWheelConfigMeta(selectedVehicle.wheel_config);
+  const meta = selectedVehicle ? getWheelConfigMeta(selectedVehicle.wheel_config) : null;
   const totalAlerts = selectedSummary?.totalAlerts ?? 0;
 
   return (
@@ -166,7 +166,7 @@ export const AppTopBar: React.FC<{
             AXLEPULSE
           </Text>
           <Text style={[type.caption, { fontSize: 10 }]}>
-            {formatKm(selectedVehicle.current_odometer)}
+            {selectedVehicle ? formatKm(selectedVehicle.current_odometer) : 'No Lorries'}
           </Text>
         </View>
       </View>
@@ -188,23 +188,25 @@ export const AppTopBar: React.FC<{
               { fontSize: 11, color: colors.ink },
             ]}
           >
-            {selectedVehicle.reg_number}
+            {selectedVehicle?.reg_number ?? 'Add Lorry'}
           </Text>
-          <View
-            style={[
-              styles.badgePill,
-              { backgroundColor: colors.accentSoft },
-            ]}
-          >
-            <Text
+          {meta && (
+            <View
               style={[
-                type.caption,
-                { fontSize: 10, color: colors.accentStrong, fontWeight: '700' },
+                styles.badgePill,
+                { backgroundColor: colors.accentSoft },
               ]}
             >
-              {meta.badge}
-            </Text>
-          </View>
+              <Text
+                style={[
+                  type.caption,
+                  { fontSize: 10, color: colors.accentStrong, fontWeight: '700' },
+                ]}
+              >
+                {meta.badge}
+              </Text>
+            </View>
+          )}
         </Pressable>
 
         {totalAlerts > 0 && (

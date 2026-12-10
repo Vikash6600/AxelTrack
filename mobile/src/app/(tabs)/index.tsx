@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollHeader } from '../../components/shell/ScrollHeader';
 import { useHomeSections } from '../../store/homeSectionsStore';
+import { setFocusedTireId } from '../../store/tireFocusStore';
 import { useFleetStore } from '../../store/useFleetStore';
 import { useModals } from '../../store/useModals';
 import { useShell } from '../../store/useShell';
@@ -57,7 +58,6 @@ export default function HomeScreen() {
     state,
     fleetSummaries,
     selectVehicle,
-    setFocusedTireId,
   } = useFleetStore();
   const { openQuickTrip, openQuickOil } = useModals();
   const { openManagement } = useShell();
@@ -166,7 +166,6 @@ export default function HomeScreen() {
     state.trips,
     state.routes,
     selectVehicle,
-    setFocusedTireId,
     openManagement,
   ]);
 

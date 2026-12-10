@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { dispatchMutationRemote } from '../api/fleetApi';
 
 export type HomeSectionId =
   | 'heroMileage'
@@ -76,6 +77,7 @@ export function setHomeSection(id: HomeSectionId, visible: boolean): void {
   } catch {
     // ignore
   }
+  void dispatchMutationRemote('UPDATE_PREFERENCES', { home_sections: state });
   emit();
 }
 
@@ -90,6 +92,7 @@ export function resetHomeSections(): void {
   } catch {
     // ignore
   }
+  void dispatchMutationRemote('UPDATE_PREFERENCES', { home_sections: state });
   emit();
 }
 

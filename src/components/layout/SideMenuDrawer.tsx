@@ -2,17 +2,21 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
+  Cloud,
   Disc,
   Droplets,
   Fuel,
   History,
   LayoutGrid,
+  LogIn,
+  LogOut,
   MapPin,
   SlidersHorizontal,
   Truck,
   Users,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../store/useAuth';
 
 export type WebRouteTarget =
   | { kind: 'tab'; tab: 'home' | 'manage' | 'trips_diesel' | 'insights'; manageSub?: 'tyre' | 'oil' }
@@ -36,6 +40,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
   oilAlerts,
   onNavigate,
 }) => {
+  const { status, isConfigured, email, membership, signOut, exitOfflineDemo } = useAuth();
   const go = (target: WebRouteTarget) => {
     onClose();
     onNavigate(target);
@@ -186,10 +191,64 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
             </div>
 
             <div
-              className="pt-3 border-t text-[11px] text-center font-medium"
-              style={{ borderColor: 'var(--line)', color: 'var(--ink-faint)' }}
+              className="pt-3 border-t space-y-2"
+              style={{ borderColor: 'var(--line)' }}
             >
-              Owner Mode · Cyan Telemetry
+              {status === 'signedIn' && membership ? (
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <div className="min-w-0">
+                    <div
+                      className="flex items-center gap-1.5 text-[11px] font-bold truncate"
+                      style={{ color: 'var(--ink)' }}
+                    >
+                      <Cloud className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                      <span className="truncate">{membership.orgName}</span>
+                    </div>
+                    <div className="text-[10px] truncate" style={{ color: 'var(--ink-faint)' }}>
+                      {email ?? membership.role}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      void signOut();
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer flex items-center gap-1 shrink-0"
+                    style={{
+                      backgroundColor: 'var(--surface-muted)',
+                      borderColor: 'var(--line)',
+                      color: 'var(--ink)',
+                    }}
+                  >
+                    <LogOut className="w-3 h-3" />
+                    Sign Out
+                  </button>
+                </div>
+              ) : isConfigured ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    exitOfflineDemo();
+                  }}
+                  className="w-full py-2 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent-strong)',
+                  }}
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  Sign In to Supabase Cloud
+                </button>
+              ) : (
+                <div
+                  className="text-[11px] text-center font-medium"
+                  style={{ color: 'var(--ink-faint)' }}
+                >
+                  Owner Mode · Cyan Telemetry
+                </div>
+              )}
             </div>
           </motion.aside>
         </div>

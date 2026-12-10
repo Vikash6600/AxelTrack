@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import type { TirePosition, Trip } from '../types/fleet';
+import { getFocusedTireId, setFocusedTireId } from './tireFocusStore';
 import { useFleetStore } from './useFleetStore';
 
 interface ModalsContextValue {
@@ -26,8 +27,7 @@ const ModalsContext = createContext<ModalsContextValue | null>(null);
 export const ModalsProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { state, selectedVehicle, focusedTireId, setFocusedTireId } =
-    useFleetStore();
+  const { state, selectedVehicle } = useFleetStore();
 
   const [quickTripOpen, setQuickTripOpen] = useState(false);
   const [quickOilOpen, setQuickOilOpen] = useState(false);
@@ -41,13 +41,15 @@ export const ModalsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [tripDetail, setTripDetail] = useState<Trip | null>(null);
 
   const openReplaceMostWorn = useCallback(() => {
+    if (!selectedVehicle) return;
     const vehicleTires = state.tire_positions.filter(
       (t) => t.vehicle_id === selectedVehicle.id
     );
     if (vehicleTires.length === 0) return;
 
+    const currentFocusId = getFocusedTireId();
     const anchor =
-      vehicleTires.find((t) => t.id === focusedTireId) ??
+      vehicleTires.find((t) => t.id === currentFocusId) ??
       [...vehicleTires].sort((a, b) => {
         const pctA =
           Math.max(0, selectedVehicle.current_odometer - a.fitted_odo) /
@@ -67,7 +69,7 @@ export const ModalsProvider: React.FC<{ children: React.ReactNode }> = ({
         : [anchor];
 
     setReplaceState({ tires, pairMode: tires.length > 1 });
-  }, [state.tire_positions, selectedVehicle, focusedTireId, setFocusedTireId]);
+  }, [state.tire_positions, selectedVehicle]);
 
   return (
     <ModalsContext.Provider

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Crosshair,
@@ -24,7 +24,7 @@ interface LorryChassisBayProps {
   compactMobile?: boolean;
 }
 
-export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
+export const LorryChassisBay: React.FC<LorryChassisBayProps> = React.memo(({
   vehicle,
   tires,
   selectedTireIds,
@@ -137,21 +137,24 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
     compactMobile,
   ]);
 
-  const handleTireClick = (tire: TirePosition) => {
-    if (autoScan) setAutoScan(false);
-    onSelectTire(tire);
-  };
+  const handleTireClick = useCallback(
+    (tire: TirePosition) => {
+      if (autoScan) setAutoScan(false);
+      onSelectTire(tire);
+    },
+    [autoScan, onSelectTire]
+  );
 
-  const handleFullView = () => {
+  const handleFullView = useCallback(() => {
     setAutoScan(false);
     onClearSelection();
-  };
+  }, [onClearSelection]);
 
   return (
-    <div className="relative flex flex-col h-full liquid-glass rounded-3xl overflow-hidden">
+    <div className="relative flex flex-col h-full rounded-3xl border overflow-hidden" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--line)' }}>
       {/* Service-Bay Top Control Bar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b backdrop-blur-md z-10"
+        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b z-10"
         style={{
           borderColor: 'var(--line)',
           backgroundColor: 'var(--surface)',
@@ -327,7 +330,7 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
             x: cameraTransform.x,
             y: cameraTransform.y,
           }}
-          transition={{ type: 'spring', stiffness: 165, damping: 24 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="w-full h-full max-h-[640px] flex items-center justify-center">
             <LorryVectorSvg
@@ -344,7 +347,7 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
         {/* Bottom Wear Health Legend */}
         <div className="pointer-events-none absolute bottom-3 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2 z-10">
           <div
-            className="inline-flex items-center gap-2.5 sm:gap-3 px-2.5 py-1 rounded-lg border backdrop-blur-xs text-[10px] sm:text-[11px] font-medium"
+            className="inline-flex items-center gap-2.5 sm:gap-3 px-2.5 py-1 rounded-lg border text-[10px] sm:text-[11px] font-medium"
             style={{
               backgroundColor: 'var(--surface)',
               borderColor: 'var(--line)',
@@ -381,4 +384,4 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
       </div>
     </div>
   );
-};
+});

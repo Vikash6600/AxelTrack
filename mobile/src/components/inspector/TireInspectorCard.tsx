@@ -1,12 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedProps,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import type {
   HealthStatus,
@@ -29,8 +23,6 @@ import {
   getHealthLabel,
 } from '../../utils/telemetry';
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
 interface TireInspectorCardProps {
   vehicle: Vehicle;
   allVehicleTires: TirePosition[];
@@ -43,61 +35,49 @@ interface TireInspectorCardProps {
   onUpdateTargetKm: (ids: string[], targetKm: number) => void;
 }
 
-const RadialGauge: React.FC<{ percent: number; color: string }> = ({
-  percent,
-  color,
-}) => {
-  const { colors, type } = useAppTheme();
-  const r = 34;
-  const circ = 2 * Math.PI * r;
-  const clamped = Math.min(100, Math.max(0, percent));
-  const progress = useSharedValue(0);
+const RadialGauge: React.FC<{ percent: number; color: string }> = React.memo(
+  ({ percent, color }) => {
+    const { colors, type } = useAppTheme();
+    const r = 34;
+    const circ = 2 * Math.PI * r;
+    const clamped = Math.min(100, Math.max(0, percent));
+    const dashOffset = circ * (1 - clamped / 100);
 
-  useEffect(() => {
-    progress.value = withTiming(clamped / 100, {
-      duration: 650,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [clamped, progress]);
-
-  const animProps = useAnimatedProps(() => ({
-    strokeDashoffset: circ * (1 - progress.value),
-  }));
-
-  return (
-    <View style={styles.gaugeWrap}>
-      <Svg width={88} height={88} style={{ transform: [{ rotate: '-90deg' }] }}>
-        <Circle
-          cx={44}
-          cy={44}
-          r={r}
-          fill="none"
-          stroke={colors.line}
-          strokeWidth={7}
-        />
-        <AnimatedCircle
-          cx={44}
-          cy={44}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={7}
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          animatedProps={animProps}
-        />
-      </Svg>
-      <View style={styles.gaugeCenter}>
-        <Text style={[type.number, { fontSize: 15 }]}>
-          {Math.round(percent)}%
-        </Text>
-        <Text style={[type.caption, { fontSize: 9 }]}>USED</Text>
+    return (
+      <View style={styles.gaugeWrap}>
+        <Svg width={88} height={88} style={{ transform: [{ rotate: '-90deg' }] }}>
+          <Circle
+            cx={44}
+            cy={44}
+            r={r}
+            fill="none"
+            stroke={colors.line}
+            strokeWidth={7}
+          />
+          <Circle
+            cx={44}
+            cy={44}
+            r={r}
+            fill="none"
+            stroke={color}
+            strokeWidth={7}
+            strokeLinecap="round"
+            strokeDasharray={circ}
+            strokeDashoffset={dashOffset}
+          />
+        </Svg>
+        <View style={styles.gaugeCenter}>
+          <Text style={[type.number, { fontSize: 15 }]}>
+            {Math.round(percent)}%
+          </Text>
+          <Text style={[type.caption, { fontSize: 9 }]}>USED</Text>
+        </View>
       </View>
-    </View>
-  );
-};
+    );
+  }
+);
 
-export const TireInspectorCard: React.FC<TireInspectorCardProps> = ({
+const TireInspectorCardComponent: React.FC<TireInspectorCardProps> = ({
   vehicle,
   allVehicleTires,
   selectedTires,
@@ -113,10 +93,22 @@ export const TireInspectorCard: React.FC<TireInspectorCardProps> = ({
   const [targetInput, setTargetInput] = useState('');
 
   const primary = selectedTires[0];
-  const pairSummary = computePairTelemetry(
-    selectedTires,
-    vehicle.current_odometer
+  const pairSummary = useMemo(
+    () => computePairTelemetry(selectedTires, vehicle.current_odometer),
+    [selectedTires, vehicle.current_odometer]
   );
+
+  const overviewStats = useMemo(() => {
+    const stats = allVehicleTires.map((t) => ({
+      tire: t,
+      tel: computeTireTelemetry(t, vehicle.current_odometer),
+    }));
+    const good = stats.filter((s) => s.tel.health === 'healthy').length;
+    const warn = stats.filter((s) => s.tel.health === 'warning');
+    const crit = stats.filter((s) => s.tel.health === 'critical');
+    const watch = [...crit, ...warn].slice(0, 5);
+    return { good, warn, crit, watch };
+  }, [allVehicleTires, vehicle.current_odometer]);
 
   useEffect(() => {
     setEditingTarget(false);
@@ -130,14 +122,7 @@ export const TireInspectorCard: React.FC<TireInspectorCardProps> = ({
   };
 
   if (!primary || !pairSummary) {
-    const stats = allVehicleTires.map((t) => ({
-      tire: t,
-      tel: computeTireTelemetry(t, vehicle.current_odometer),
-    }));
-    const good = stats.filter((s) => s.tel.health === 'healthy').length;
-    const warn = stats.filter((s) => s.tel.health === 'warning');
-    const crit = stats.filter((s) => s.tel.health === 'critical');
-    const watch = [...crit, ...warn].slice(0, 5);
+    const { good, warn, crit, watch } = overviewStats;
 
     return (
       <Card style={{ gap: space.md }}>
@@ -546,3 +531,5 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 });
+
+export const TireInspectorCard = React.memo(TireInspectorCardComponent);

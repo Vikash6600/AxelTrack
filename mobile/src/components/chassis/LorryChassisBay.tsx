@@ -1,14 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
-  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
-  withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, {
@@ -26,13 +22,13 @@ import Svg, {
 } from 'react-native-svg';
 import type { HealthStatus, TirePosition, Vehicle } from '../../types/fleet';
 import { useAppTheme } from '../../ui/theme/ThemeProvider';
-import { radius, space } from '../../ui/theme/theme';
-import { buildChassisGeometry } from '../../utils/axleLayouts';
+import { radius } from '../../ui/theme/theme';
+import {
+  buildChassisGeometry,
+  type ChassisGeometry,
+} from '../../utils/axleLayouts';
 import { formatKm } from '../../utils/format';
 import { computeTireTelemetry } from '../../utils/telemetry';
-
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
-const AnimatedLine = Animated.createAnimatedComponent(Line);
 
 interface LorryChassisBayProps {
   vehicle: Vehicle;
@@ -45,87 +41,438 @@ interface LorryChassisBayProps {
 }
 
 const HEALTH_STROKE: Record<HealthStatus, string> = {
-  healthy: '#4CB07D',
-  warning: '#E0A445',
-  critical: '#E2766B',
+  healthy: '#10B981',
+  warning: '#F59E0B',
+  critical: '#EF4444',
 };
 
-const AnimatedRadarRing: React.FC<{
+const CAM_TIMING = {
+  duration: 190,
+  easing: Easing.out(Easing.cubic),
+};
+
+/**
+ * Memoized static truck structure & blueprint grid.
+ * Never re-renders when tapping tires!
+ */
+const StaticChassisLayer = React.memo<{
+  geom: ChassisGeometry;
+  bayGridColor: string;
+  surfaceMuted: string;
+  ink: string;
+  inkMuted: string;
+  accent: string;
+  onClearSelection: () => void;
+}>(({ geom, bayGridColor, surfaceMuted, ink, inkMuted, accent, onClearSelection }) => {
+  const cx = geom.centerX;
+
+  const crossMemberYs = useMemo(() => {
+    const arr: number[] = [];
+    for (let y = geom.railStartY + 24; y < geom.railEndY - 12; y += 44) {
+      arr.push(y);
+    }
+    return arr;
+  }, [geom.railStartY, geom.railEndY]);
+
+  const gridXs = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400];
+  const gridYs = useMemo(() => {
+    const arr: number[] = [];
+    for (let gy = 40; gy < geom.viewBoxHeight; gy += 40) arr.push(gy);
+    return arr;
+  }, [geom.viewBoxHeight]);
+
+  return (
+    <G>
+      {/* Background tap catcher directly inside SVG — avoids outer Pressable lag */}
+      <Rect
+        x={0}
+        y={0}
+        width={geom.viewBoxWidth}
+        height={geom.viewBoxHeight}
+        fill="transparent"
+        onPress={onClearSelection}
+      />
+
+      {/* Blueprint grid */}
+      {gridXs.map((gx) => (
+        <Line
+          key={`gx-${gx}`}
+          x1={gx}
+          y1={0}
+          x2={gx}
+          y2={geom.viewBoxHeight}
+          stroke={bayGridColor}
+          strokeWidth={0.8}
+        />
+      ))}
+      {gridYs.map((gy) => (
+        <Line
+          key={`gy-${gy}`}
+          x1={0}
+          y1={gy}
+          x2={geom.viewBoxWidth}
+          y2={gy}
+          stroke={bayGridColor}
+          strokeWidth={0.8}
+        />
+      ))}
+
+      {/* Ladder frame rails */}
+      <Rect
+        x={cx - 38}
+        y={geom.railStartY}
+        width={9}
+        height={geom.railEndY - geom.railStartY}
+        rx={2}
+        fill="#64748B"
+      />
+      <Rect
+        x={cx + 29}
+        y={geom.railStartY}
+        width={9}
+        height={geom.railEndY - geom.railStartY}
+        rx={2}
+        fill="#64748B"
+      />
+
+      {crossMemberYs.map((cy) => (
+        <Rect
+          key={cy}
+          x={cx - 30}
+          y={cy}
+          width={60}
+          height={5}
+          rx={1}
+          fill="#475569"
+        />
+      ))}
+
+      {/* Driveshaft */}
+      <Line
+        x1={cx}
+        y1={geom.driveshaftStartY}
+        x2={cx}
+        y2={geom.driveshaftEndY}
+        stroke="#475569"
+        strokeWidth={5}
+        strokeLinecap="round"
+      />
+
+      {/* Diesel Tank */}
+      <Rect
+        x={cx - 66}
+        y={geom.fuelTankY}
+        width={24}
+        height={46}
+        rx={6}
+        fill={surfaceMuted}
+        stroke="#64748B"
+        strokeWidth={1.1}
+      />
+      <SvgText
+        x={cx - 54}
+        y={geom.fuelTankY + 26}
+        textAnchor="middle"
+        fontSize={5.5}
+        fontWeight="700"
+        fill={ink}
+      >
+        DIESEL
+      </SvgText>
+
+      {/* 24V Battery Box */}
+      <Rect
+        x={cx + 42}
+        y={geom.batteryBoxY}
+        width={23}
+        height={30}
+        rx={3}
+        fill="#1E293B"
+        stroke="#475569"
+        strokeWidth={1}
+      />
+      <SvgText
+        x={cx + 53.5}
+        y={geom.batteryBoxY + 17}
+        textAnchor="middle"
+        fontSize={6}
+        fontWeight="700"
+        fill={accent}
+      >
+        24V
+      </SvgText>
+
+      {/* Rear Bumper & Tail Lamps */}
+      <Rect
+        x={cx - 72}
+        y={geom.railEndY - 2}
+        width={144}
+        height={11}
+        rx={3}
+        fill="#1E293B"
+      />
+      <Rect x={cx - 67} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#EF4444" />
+      <Rect x={cx + 51} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#EF4444" />
+
+      {/* Axle beams & differential hubs */}
+      {geom.axles.map((axle) => {
+        const beamL = axle.isDual ? cx - 96 : cx - 72;
+        const beamR = axle.isDual ? cx + 96 : cx + 72;
+        return (
+          <G key={`beam-${axle.axle_id}`}>
+            <Rect
+              x={beamL}
+              y={axle.y - 3.5}
+              width={beamR - beamL}
+              height={7}
+              rx={3}
+              fill="#475569"
+            />
+            {axle.kind === 'drive' && (
+              <G>
+                <Circle cx={cx} cy={axle.y} r={13} fill="#334155" />
+                <Circle cx={cx} cy={axle.y} r={4} fill={accent} />
+              </G>
+            )}
+            <SvgText
+              x={cx}
+              y={axle.y + (axle.kind === 'drive' ? 22 : 16)}
+              textAnchor="middle"
+              fontSize={7.5}
+              fontWeight="700"
+              fill={inkMuted}
+            >
+              {axle.shortLabel}
+            </SvgText>
+          </G>
+        );
+      })}
+    </G>
+  );
+});
+
+const StaticCabinLayer = React.memo<{
+  geom: ChassisGeometry;
+  regNumber: string;
+  surface: string;
+  line: string;
+  ink: string;
+  accent: string;
+}>(({ geom, regNumber, surface, line, ink, accent }) => {
+  const cx = geom.centerX;
+  return (
+    <G pointerEvents="none">
+      <Rect x={cx - 86} y={50} width={7} height={22} rx={2.5} fill="#0F172A" stroke={accent} strokeWidth={0.9} />
+      <Rect x={cx + 79} y={50} width={7} height={22} rx={2.5} fill="#0F172A" stroke={accent} strokeWidth={0.9} />
+      <Path
+        d={`M ${cx - 56} ${geom.cabinTopY + 12} Q ${cx - 56} ${geom.cabinTopY} ${cx - 38} ${geom.cabinTopY} L ${cx + 38} ${geom.cabinTopY} Q ${cx + 56} ${geom.cabinTopY} ${cx + 56} ${geom.cabinTopY + 12} L ${cx + 62} ${geom.cabinTopY + geom.cabinHeight - 10} Q ${cx + 62} ${geom.cabinTopY + geom.cabinHeight} ${cx + 50} ${geom.cabinTopY + geom.cabinHeight} L ${cx - 50} ${geom.cabinTopY + geom.cabinHeight} Q ${cx - 62} ${geom.cabinTopY + geom.cabinHeight} ${cx - 62} ${geom.cabinTopY + geom.cabinHeight - 10} Z`}
+        fill="url(#cabinGrad)"
+        stroke={accent}
+        strokeWidth={1.6}
+        fillOpacity={0.95}
+      />
+      <Path
+        d={`M ${cx - 48} ${geom.cabinTopY + 16} Q ${cx} ${geom.cabinTopY + 8} ${cx + 48} ${geom.cabinTopY + 16} L ${cx + 44} ${geom.cabinTopY + 38} Q ${cx} ${geom.cabinTopY + 32} ${cx - 44} ${geom.cabinTopY + 38} Z`}
+        fill="#0D2231"
+        stroke={accent}
+        strokeWidth={0.9}
+      />
+      <Rect
+        x={cx - 34}
+        y={geom.cabinTopY + 48}
+        width={68}
+        height={38}
+        rx={7}
+        fill={surface}
+        stroke={line}
+        strokeWidth={1}
+      />
+      <SvgText
+        x={cx}
+        y={geom.cabinTopY + 71}
+        textAnchor="middle"
+        fontSize={7.5}
+        fontWeight="700"
+        fill={ink}
+      >
+        {regNumber}
+      </SvgText>
+    </G>
+  );
+});
+
+const TireSlotItem = React.memo<{
+  tire: TirePosition;
   x: number;
   y: number;
   w: number;
   h: number;
-}> = ({ x, y, w, h }) => {
-  const pulse = useSharedValue(0);
+  kmRun: number;
+  health: HealthStatus;
+  isSel: boolean;
+  dimmed: boolean;
+  isLeader: boolean;
+  badge?: string;
+  accent: string;
+  accentStrong: string;
+  inkMuted: string;
+  onSelect: (tire: TirePosition) => void;
+}>(
+  ({
+    tire,
+    x,
+    y,
+    w,
+    h,
+    kmRun,
+    health,
+    isSel,
+    dimmed,
+    isLeader,
+    badge,
+    accent,
+    accentStrong,
+    inkMuted,
+    onSelect,
+  }) => {
+    const stroke = HEALTH_STROKE[health];
+    const isLeft = tire.side === 'L';
+    const isOuterDual = tire.sub_position === 'outer';
+    const pillW = 96;
+    const pillX = isOuterDual
+      ? Math.max(8, Math.min(412 - pillW, isLeft ? x - 12 : x - pillW + 12))
+      : isLeft
+      ? Math.max(8, x - w / 2 - 20 - pillW)
+      : Math.min(412 - pillW, x + w / 2 + 20);
+    const pillY = isOuterDual ? y - h / 2 - 44 : y - 24;
 
-  useEffect(() => {
-    pulse.value = 0;
-    pulse.value = withRepeat(
-      withTiming(1, { duration: 1500, easing: Easing.out(Easing.ease) }),
-      -1,
-      false
+    return (
+      <G
+        opacity={dimmed ? 0.3 : 1}
+        onPress={() => onSelect(tire)}
+      >
+        {/* Invisible expanded tap target so fingers tap reliably without lag */}
+        <Rect
+          x={x - w / 2 - 6}
+          y={y - h / 2 - 6}
+          width={w + 12}
+          height={h + 12}
+          fill="transparent"
+        />
+
+        {isSel && (
+          <>
+            <Ellipse
+              cx={x}
+              cy={y}
+              rx={w * 1.1}
+              ry={h * 0.85}
+              fill="url(#spotGrad)"
+            />
+            <Rect
+              x={x - w / 2 - 6}
+              y={y - h / 2 - 6}
+              width={w + 12}
+              height={h + 12}
+              rx={9}
+              fill="none"
+              stroke={accent}
+              strokeWidth={1.8}
+              opacity={0.65}
+            />
+          </>
+        )}
+
+        {/* Tire body */}
+        <Rect
+          x={x - w / 2}
+          y={y - h / 2}
+          width={w}
+          height={h}
+          rx={5}
+          fill="#111C24"
+          stroke={isSel ? accent : stroke}
+          strokeWidth={isSel ? 2.4 : 1.8}
+        />
+
+        {/* Tread grooves */}
+        <Line x1={x - w / 2 + 3} y1={y - 14} x2={x + w / 2 - 3} y2={y - 12} stroke="rgba(255,255,255,0.22)" strokeWidth={1.3} />
+        <Line x1={x - w / 2 + 3} y1={y - 5} x2={x + w / 2 - 3} y2={y - 3} stroke="rgba(255,255,255,0.22)" strokeWidth={1.3} />
+        <Line x1={x - w / 2 + 3} y1={y + 4} x2={x + w / 2 - 3} y2={y + 6} stroke="rgba(255,255,255,0.22)" strokeWidth={1.3} />
+        <Line x1={x - w / 2 + 3} y1={y + 13} x2={x + w / 2 - 3} y2={y + 15} stroke="rgba(255,255,255,0.22)" strokeWidth={1.3} />
+
+        {/* Wear bar */}
+        <Rect
+          x={x - w / 2 + 3}
+          y={y + h / 2 - 5}
+          width={w - 6}
+          height={2.5}
+          rx={1.2}
+          fill={stroke}
+        />
+
+        {isSel && (
+          <Line
+            x1={x - w / 2 + 2}
+            x2={x + w / 2 - 2}
+            y1={y}
+            y2={y}
+            stroke={accentStrong}
+            strokeWidth={2}
+          />
+        )}
+
+        {badge && (
+          <SvgText
+            x={x}
+            y={y - h / 2 - 4}
+            textAnchor="middle"
+            fontSize={7.5}
+            fontWeight="700"
+            fill={inkMuted}
+          >
+            {badge}
+          </SvgText>
+        )}
+
+        {isSel && isLeader && (
+          <G>
+            <Rect
+              x={pillX}
+              y={pillY}
+              width={pillW}
+              height={26}
+              rx={7}
+              fill="#0B1922"
+              stroke={accent}
+              strokeWidth={1.2}
+            />
+            <SvgText
+              x={pillX + 8}
+              y={pillY + 10.5}
+              fontSize={7}
+              fontWeight="700"
+              fill="#7DD3FC"
+            >
+              {tire.tire_type.toUpperCase()}
+            </SvgText>
+            <SvgText
+              x={pillX + 8}
+              y={pillY + 21.5}
+              fontSize={8.5}
+              fontWeight="700"
+              fill="#FFFFFF"
+            >
+              {formatKm(kmRun)}
+            </SvgText>
+          </G>
+        )}
+      </G>
     );
-  }, [x, y, pulse]);
+  }
+);
 
-  const rectProps = useAnimatedProps(() => {
-    const expand = pulse.value * 9;
-    return {
-      x: x - w / 2 - 4 - expand,
-      y: y - h / 2 - 4 - expand,
-      width: w + 8 + expand * 2,
-      height: h + 8 + expand * 2,
-      opacity: 0.9 - pulse.value * 0.9,
-    };
-  });
-
-  return (
-    <AnimatedRect
-      animatedProps={rectProps}
-      rx={9}
-      fill="none"
-      stroke="#48B89F"
-      strokeWidth={1.8}
-    />
-  );
-};
-
-const AnimatedLaserSweep: React.FC<{
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}> = ({ x, y, w, h }) => {
-  const sweep = useSharedValue(0);
-
-  useEffect(() => {
-    sweep.value = 0;
-    sweep.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0, { duration: 1000, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      false
-    );
-  }, [x, y, sweep]);
-
-  const lineProps = useAnimatedProps(() => {
-    const cy = y - h / 2 + 4 + sweep.value * (h - 8);
-    return { y1: cy, y2: cy };
-  });
-
-  return (
-    <AnimatedLine
-      animatedProps={lineProps}
-      x1={x - w / 2 + 2}
-      x2={x + w / 2 - 2}
-      stroke="#95DCCB"
-      strokeWidth={2}
-    />
-  );
-};
-
-export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
+const LorryChassisBayComponent: React.FC<LorryChassisBayProps> = ({
   vehicle,
   tires,
   selectedTireIds,
@@ -152,6 +499,14 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
     }
     return map;
   }, [tires]);
+
+  const tireTelemetryMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeTireTelemetry>>();
+    for (const t of tires) {
+      map.set(t.id, computeTireTelemetry(t, vehicle.current_odometer));
+    }
+    return map;
+  }, [tires, vehicle.current_odometer]);
 
   const scanTargets = useMemo(() => {
     const list: TirePosition[] = [];
@@ -183,16 +538,24 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
     return () => clearInterval(timer);
   }, [autoScan, scanTargets, selectedTireIds, onSelectTire]);
 
-  // Smooth Reanimated Camera Pan & Zoom
+  const handleTireTap = useCallback(
+    (tire: TirePosition) => {
+      if (autoScan) setAutoScan(false);
+      onSelectTire(tire);
+    },
+    [autoScan, onSelectTire]
+  );
+
+  // Fast GPU-composited Reanimated camera pan & zoom
   const camScale = useSharedValue(1);
   const camX = useSharedValue(0);
   const camY = useSharedValue(0);
 
   useEffect(() => {
     if (!cameraFocus || selectedTireIds.size === 0) {
-      camScale.value = withSpring(1, { damping: 22, stiffness: 180 });
-      camX.value = withSpring(0, { damping: 22, stiffness: 180 });
-      camY.value = withSpring(0, { damping: 22, stiffness: 180 });
+      camScale.value = withTiming(1, CAM_TIMING);
+      camX.value = withTiming(0, CAM_TIMING);
+      camY.value = withTiming(0, CAM_TIMING);
       return;
     }
 
@@ -204,10 +567,10 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
 
     const normY = axle.y / geom.viewBoxHeight - 0.5;
     const normX = first.side === 'L' ? -0.14 : 0.14;
-    camScale.value = withSpring(1.36, { damping: 22, stiffness: 170 });
-    camX.value = withSpring(-normX * 150, { damping: 22, stiffness: 170 });
-    camY.value = withSpring(-normY * 220, { damping: 22, stiffness: 170 });
-  }, [cameraFocus, selectedTireIds, tires, geom.axles, geom.viewBoxHeight]);
+    camScale.value = withTiming(1.36, CAM_TIMING);
+    camX.value = withTiming(-normX * 150, CAM_TIMING);
+    camY.value = withTiming(-normY * 220, CAM_TIMING);
+  }, [cameraFocus, selectedTireIds, tires, geom.axles, geom.viewBoxHeight, camScale, camX, camY]);
 
   const camStyle = useAnimatedStyle(() => ({
     transform: [
@@ -219,146 +582,6 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
 
   const hasSelection = selectedTireIds.size > 0;
   const cx = geom.centerX;
-
-  const crossMemberYs: number[] = [];
-  for (let y = geom.railStartY + 24; y < geom.railEndY - 12; y += 44) {
-    crossMemberYs.push(y);
-  }
-
-  const gridXs = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400];
-  const gridYs: number[] = [];
-  for (let gy = 40; gy < geom.viewBoxHeight; gy += 40) gridYs.push(gy);
-
-  const renderTire = (
-    tire: TirePosition,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    isLeader: boolean,
-    badge?: string
-  ) => {
-    const tel = computeTireTelemetry(tire, vehicle.current_odometer);
-    const stroke = HEALTH_STROKE[tel.health];
-    const isSel = selectedTireIds.has(tire.id);
-    const dimmed = hasSelection && !isSel;
-    const isLeft = tire.side === 'L';
-    const isOuterDual = tire.sub_position === 'outer';
-    const pillW = 96;
-    const pillX = isOuterDual
-      ? Math.max(8, Math.min(412 - pillW, isLeft ? x - 12 : x - pillW + 12))
-      : isLeft
-      ? Math.max(8, x - w / 2 - 20 - pillW)
-      : Math.min(412 - pillW, x + w / 2 + 20);
-    const pillY = isOuterDual ? y - h / 2 - 44 : y - 24;
-
-    return (
-      <G
-        key={tire.id}
-        opacity={dimmed ? 0.28 : 1}
-        onPress={() => {
-          if (autoScan) setAutoScan(false);
-          onSelectTire(tire);
-        }}
-      >
-        {isSel && (
-          <>
-            <Ellipse
-              cx={x}
-              cy={y}
-              rx={w * 1.1}
-              ry={h * 0.85}
-              fill="url(#spotGrad)"
-            />
-            <AnimatedRadarRing x={x} y={y} w={w} h={h} />
-          </>
-        )}
-
-        {/* Tire body */}
-        <Rect
-          x={x - w / 2}
-          y={y - h / 2}
-          width={w}
-          height={h}
-          rx={5}
-          fill="#111C17"
-          stroke={isSel ? '#48B89F' : stroke}
-          strokeWidth={isSel ? 2.4 : 1.8}
-        />
-
-        {/* Tread grooves */}
-        {[-16, -8, 0, 8, 16].map((offset) => (
-          <Line
-            key={offset}
-            x1={x - w / 2 + 3}
-            y1={y + offset}
-            x2={x + w / 2 - 3}
-            y2={y + offset + 2}
-            stroke="rgba(255,255,255,0.22)"
-            strokeWidth={1.3}
-          />
-        ))}
-
-        {/* Wear bar */}
-        <Rect
-          x={x - w / 2 + 3}
-          y={y + h / 2 - 5}
-          width={w - 6}
-          height={2.5}
-          rx={1.2}
-          fill={stroke}
-        />
-
-        {isSel && <AnimatedLaserSweep x={x} y={y} w={w} h={h} />}
-
-        {badge && (
-          <SvgText
-            x={x}
-            y={y - h / 2 - 4}
-            textAnchor="middle"
-            fontSize={7.5}
-            fontWeight="700"
-            fill={colors.inkMuted}
-          >
-            {badge}
-          </SvgText>
-        )}
-
-        {isSel && isLeader && (
-          <G>
-            <Rect
-              x={pillX}
-              y={pillY}
-              width={pillW}
-              height={26}
-              rx={7}
-              fill="#0B0F0E"
-              stroke="#48B89F"
-              strokeWidth={1.2}
-            />
-            <SvgText
-              x={pillX + 8}
-              y={pillY + 10.5}
-              fontSize={7}
-              fontWeight="700"
-              fill="#95DCCB"
-            >
-              {tire.tire_type.toUpperCase()}
-            </SvgText>
-            <SvgText
-              x={pillX + 8}
-              y={pillY + 21.5}
-              fontSize={8.5}
-              fontWeight="700"
-              fill="#FFFFFF"
-            >
-              {formatKm(tel.kmRun)}
-            </SvgText>
-          </G>
-        )}
-      </G>
-    );
-  };
 
   return (
     <View
@@ -502,11 +725,12 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
       </View>
 
       {/* Interactive Blueprint Viewport */}
-      <Pressable
-        onPress={onClearSelection}
-        style={[styles.bay, { backgroundColor: colors.bayBg }]}
-      >
-        <Animated.View style={[styles.svgWrap, camStyle]}>
+      <View style={[styles.bay, { backgroundColor: colors.bayBg }]}>
+        <Animated.View
+          renderToHardwareTextureAndroid={true}
+          shouldRasterizeIOS={true}
+          style={[styles.svgWrap, camStyle]}
+        >
           <Svg
             width="100%"
             height="100%"
@@ -518,133 +742,22 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
                 <Stop offset="100%" stopColor={colors.accentSoft} />
               </SvgLinearGradient>
               <RadialGradient id="spotGrad" cx="50%" cy="50%" r="50%">
-                <Stop offset="0%" stopColor="#48B89F" stopOpacity="0.45" />
-                <Stop offset="100%" stopColor="#48B89F" stopOpacity="0" />
+                <Stop offset="0%" stopColor={colors.accent} stopOpacity="0.45" />
+                <Stop offset="100%" stopColor={colors.accent} stopOpacity="0" />
               </RadialGradient>
             </Defs>
 
-            {/* Blueprint grid */}
-            {gridXs.map((gx) => (
-              <Line
-                key={`gx-${gx}`}
-                x1={gx}
-                y1={0}
-                x2={gx}
-                y2={geom.viewBoxHeight}
-                stroke={colors.bayGrid}
-                strokeWidth={0.8}
-              />
-            ))}
-            {gridYs.map((gy) => (
-              <Line
-                key={`gy-${gy}`}
-                x1={0}
-                y1={gy}
-                x2={geom.viewBoxWidth}
-                y2={gy}
-                stroke={colors.bayGrid}
-                strokeWidth={0.8}
-              />
-            ))}
-
-            {/* Ladder frame rails */}
-            <Rect
-              x={cx - 38}
-              y={geom.railStartY}
-              width={9}
-              height={geom.railEndY - geom.railStartY}
-              rx={2}
-              fill="#64748B"
-            />
-            <Rect
-              x={cx + 29}
-              y={geom.railStartY}
-              width={9}
-              height={geom.railEndY - geom.railStartY}
-              rx={2}
-              fill="#64748B"
+            <StaticChassisLayer
+              geom={geom}
+              bayGridColor={colors.bayGrid}
+              surfaceMuted={colors.surfaceMuted}
+              ink={colors.ink}
+              inkMuted={colors.inkMuted}
+              accent={colors.accent}
+              onClearSelection={onClearSelection}
             />
 
-            {crossMemberYs.map((cy) => (
-              <Rect
-                key={cy}
-                x={cx - 30}
-                y={cy}
-                width={60}
-                height={5}
-                rx={1}
-                fill="#475569"
-              />
-            ))}
-
-            {/* Driveshaft */}
-            <Line
-              x1={cx}
-              y1={geom.driveshaftStartY}
-              x2={cx}
-              y2={geom.driveshaftEndY}
-              stroke="#475569"
-              strokeWidth={5}
-              strokeLinecap="round"
-            />
-
-            {/* Diesel Tank */}
-            <Rect
-              x={cx - 66}
-              y={geom.fuelTankY}
-              width={24}
-              height={46}
-              rx={6}
-              fill={colors.surfaceMuted}
-              stroke="#64748B"
-              strokeWidth={1.1}
-            />
-            <SvgText
-              x={cx - 54}
-              y={geom.fuelTankY + 26}
-              textAnchor="middle"
-              fontSize={5.5}
-              fontWeight="700"
-              fill={colors.ink}
-            >
-              DIESEL
-            </SvgText>
-
-            {/* 24V Battery Box */}
-            <Rect
-              x={cx + 42}
-              y={geom.batteryBoxY}
-              width={23}
-              height={30}
-              rx={3}
-              fill="#1E293B"
-              stroke="#475569"
-              strokeWidth={1}
-            />
-            <SvgText
-              x={cx + 53.5}
-              y={geom.batteryBoxY + 17}
-              textAnchor="middle"
-              fontSize={6}
-              fontWeight="700"
-              fill="#48B89F"
-            >
-              24V
-            </SvgText>
-
-            {/* Rear Bumper & Tail Lamps */}
-            <Rect
-              x={cx - 72}
-              y={geom.railEndY - 2}
-              width={144}
-              height={11}
-              rx={3}
-              fill="#1E293B"
-            />
-            <Rect x={cx - 67} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#E2766B" />
-            <Rect x={cx + 51} y={geom.railEndY + 0.5} width={16} height={5.5} rx={1.5} fill="#E2766B" />
-
-            {/* Axles & Tires */}
+            {/* Interactive Tires */}
             {geom.axles.map((axle) => {
               const axleTires = tiresByAxle.get(axle.axle_id) ?? [];
               const lSingle = axleTires.find(
@@ -665,112 +778,124 @@ export const LorryChassisBay: React.FC<LorryChassisBayProps> = ({
               const rInner = axleTires.find(
                 (t) => t.side === 'R' && t.sub_position === 'inner'
               );
-              const beamL = axle.isDual ? cx - 96 : cx - 72;
-              const beamR = axle.isDual ? cx + 96 : cx + 72;
+
+              const slot = (
+                tire: TirePosition | undefined,
+                tx: number,
+                tw: number,
+                th: number,
+                isLeader: boolean,
+                badge?: string
+              ) => {
+                if (!tire) return null;
+                const tel = tireTelemetryMap.get(tire.id);
+                if (!tel) return null;
+                const isSel = selectedTireIds.has(tire.id);
+                return (
+                  <TireSlotItem
+                    key={tire.id}
+                    tire={tire}
+                    x={tx}
+                    y={axle.y}
+                    w={tw}
+                    h={th}
+                    kmRun={tel.kmRun}
+                    health={tel.health}
+                    isSel={isSel}
+                    dimmed={hasSelection && !isSel}
+                    isLeader={isLeader}
+                    badge={badge}
+                    accent={colors.accent}
+                    accentStrong={colors.accentStrong}
+                    inkMuted={colors.inkMuted}
+                    onSelect={handleTireTap}
+                  />
+                );
+              };
 
               return (
                 <G key={axle.axle_id}>
-                  <Rect
-                    x={beamL}
-                    y={axle.y - 3.5}
-                    width={beamR - beamL}
-                    height={7}
-                    rx={3}
-                    fill="#475569"
-                  />
-                  {axle.kind === 'drive' && (
-                    <G>
-                      <Circle cx={cx} cy={axle.y} r={13} fill="#334155" />
-                      <Circle cx={cx} cy={axle.y} r={4} fill="#48B89F" />
-                    </G>
-                  )}
-                  <SvgText
-                    x={cx}
-                    y={axle.y + (axle.kind === 'drive' ? 22 : 16)}
-                    textAnchor="middle"
-                    fontSize={7.5}
-                    fontWeight="700"
-                    fill={colors.inkMuted}
-                  >
-                    {axle.shortLabel}
-                  </SvgText>
+                  {!axle.isDual && slot(lSingle, cx - 72, 24, 50, true)}
+                  {axle.isDual &&
+                    slot(
+                      lInner,
+                      cx - 70,
+                      21,
+                      48,
+                      !pairMode && Boolean(lInner && selectedTireIds.has(lInner.id)),
+                      !pairMode ? 'IN' : undefined
+                    )}
+                  {axle.isDual &&
+                    slot(
+                      lOuter,
+                      cx - 95,
+                      21,
+                      48,
+                      pairMode || Boolean(lOuter && selectedTireIds.has(lOuter.id)),
+                      !pairMode ? 'OUT' : undefined
+                    )}
 
-                  {!axle.isDual && lSingle && renderTire(lSingle, cx - 72, axle.y, 24, 50, true)}
-                  {axle.isDual && lInner && renderTire(lInner, cx - 70, axle.y, 21, 48, !pairMode && selectedTireIds.has(lInner.id), !pairMode ? 'IN' : undefined)}
-                  {axle.isDual && lOuter && renderTire(lOuter, cx - 95, axle.y, 21, 48, pairMode || selectedTireIds.has(lOuter.id), !pairMode ? 'OUT' : undefined)}
-
-                  {!axle.isDual && rSingle && renderTire(rSingle, cx + 72, axle.y, 24, 50, true)}
-                  {axle.isDual && rInner && renderTire(rInner, cx + 70, axle.y, 21, 48, !pairMode && selectedTireIds.has(rInner.id), !pairMode ? 'IN' : undefined)}
-                  {axle.isDual && rOuter && renderTire(rOuter, cx + 95, axle.y, 21, 48, pairMode || selectedTireIds.has(rOuter.id), !pairMode ? 'OUT' : undefined)}
+                  {!axle.isDual && slot(rSingle, cx + 72, 24, 50, true)}
+                  {axle.isDual &&
+                    slot(
+                      rInner,
+                      cx + 70,
+                      21,
+                      48,
+                      !pairMode && Boolean(rInner && selectedTireIds.has(rInner.id)),
+                      !pairMode ? 'IN' : undefined
+                    )}
+                  {axle.isDual &&
+                    slot(
+                      rOuter,
+                      cx + 95,
+                      21,
+                      48,
+                      pairMode || Boolean(rOuter && selectedTireIds.has(rOuter.id)),
+                      !pairMode ? 'OUT' : undefined
+                    )}
                 </G>
               );
             })}
 
-            {/* Front Cabin */}
-            <G>
-              <Rect x={cx - 86} y={50} width={7} height={22} rx={2.5} fill="#0B0F0E" stroke="#48B89F" strokeWidth={0.9} />
-              <Rect x={cx + 79} y={50} width={7} height={22} rx={2.5} fill="#0B0F0E" stroke="#48B89F" strokeWidth={0.9} />
-              <Path
-                d={`M ${cx - 56} ${geom.cabinTopY + 12} Q ${cx - 56} ${geom.cabinTopY} ${cx - 38} ${geom.cabinTopY} L ${cx + 38} ${geom.cabinTopY} Q ${cx + 56} ${geom.cabinTopY} ${cx + 56} ${geom.cabinTopY + 12} L ${cx + 62} ${geom.cabinTopY + geom.cabinHeight - 10} Q ${cx + 62} ${geom.cabinTopY + geom.cabinHeight} ${cx + 50} ${geom.cabinTopY + geom.cabinHeight} L ${cx - 50} ${geom.cabinTopY + geom.cabinHeight} Q ${cx - 62} ${geom.cabinTopY + geom.cabinHeight} ${cx - 62} ${geom.cabinTopY + geom.cabinHeight - 10} Z`}
-                fill="url(#cabinGrad)"
-                stroke={colors.accent}
-                strokeWidth={1.6}
-                fillOpacity={0.94}
-              />
-              <Path
-                d={`M ${cx - 48} ${geom.cabinTopY + 16} Q ${cx} ${geom.cabinTopY + 8} ${cx + 48} ${geom.cabinTopY + 16} L ${cx + 44} ${geom.cabinTopY + 38} Q ${cx} ${geom.cabinTopY + 32} ${cx - 44} ${geom.cabinTopY + 38} Z`}
-                fill="#0B1914"
-                stroke="#48B89F"
-                strokeWidth={0.9}
-              />
-              <Rect
-                x={cx - 34}
-                y={geom.cabinTopY + 48}
-                width={68}
-                height={38}
-                rx={7}
-                fill={colors.surface}
-                stroke={colors.line}
-                strokeWidth={1}
-              />
-              <SvgText
-                x={cx}
-                y={geom.cabinTopY + 71}
-                textAnchor="middle"
-                fontSize={7.5}
-                fontWeight="700"
-                fill={colors.ink}
-              >
-                {vehicle.reg_number}
-              </SvgText>
-            </G>
+            <StaticCabinLayer
+              geom={geom}
+              regNumber={vehicle.reg_number}
+              surface={colors.surface}
+              line={colors.line}
+              ink={colors.ink}
+              accent={colors.accent}
+            />
           </Svg>
         </Animated.View>
 
         {/* Health Legend Bar */}
         <View
+          pointerEvents="none"
           style={[
             styles.legend,
             { backgroundColor: colors.surface, borderColor: colors.line },
           ]}
         >
           <View style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: '#4CB07D' }]} />
+            <View style={[styles.dot, { backgroundColor: '#10B981' }]} />
             <Text style={type.caption}>Good &lt;70%</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: '#E0A445' }]} />
+            <View style={[styles.dot, { backgroundColor: '#F59E0B' }]} />
             <Text style={type.caption}>Soon 70–90%</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: '#E2766B' }]} />
+            <View style={[styles.dot, { backgroundColor: '#EF4444' }]} />
             <Text style={type.caption}>Change &gt;90%</Text>
           </View>
         </View>
-      </Pressable>
+      </View>
     </View>
   );
 };
+
+export const LorryChassisBay = React.memo(LorryChassisBayComponent);
 
 const styles = StyleSheet.create({
   container: {

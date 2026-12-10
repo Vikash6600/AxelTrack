@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { animate, motion } from 'framer-motion';
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowRight,
@@ -58,24 +58,22 @@ const GAUGE_STROKE: Record<HealthStatus, string> = {
 };
 
 const AnimatedKmCounter: React.FC<{ value: number }> = ({ value }) => {
-  const [display, setDisplay] = useState(value);
-
-  useEffect(() => {
-    const controls = animate(0, value, {
-      duration: 0.65,
-      ease: 'easeOut',
-      onUpdate: (latest) => setDisplay(Math.round(latest)),
-    });
-    return () => controls.stop();
-  }, [value]);
-
-  return <>{formatIndianNumber(display)}</>;
+  return (
+    <motion.span
+      key={value}
+      initial={{ opacity: 0.65, y: 3 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+    >
+      {formatIndianNumber(value)}
+    </motion.span>
+  );
 };
 
 const RadialWearGauge: React.FC<{
   percent: number;
   health: HealthStatus;
-}> = ({ percent, health }) => {
+}> = React.memo(({ percent, health }) => {
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.min(100, Math.max(0, percent));
@@ -101,9 +99,9 @@ const RadialWearGauge: React.FC<{
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
+          initial={false}
           animate={{ strokeDashoffset: targetOffset }}
-          transition={{ duration: 0.75, ease: 'easeOut' }}
+          transition={{ duration: 0.25, ease: 'easeOut' }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -122,9 +120,9 @@ const RadialWearGauge: React.FC<{
       </div>
     </div>
   );
-};
+});
 
-export const TireInspectorPanel: React.FC<TireInspectorPanelProps> = ({
+const TireInspectorPanelComponent: React.FC<TireInspectorPanelProps> = ({
   vehicle,
   allVehicleTires,
   selectedTires,
@@ -139,19 +137,12 @@ export const TireInspectorPanel: React.FC<TireInspectorPanelProps> = ({
   const [targetInput, setTargetInput] = useState('');
 
   const primary = selectedTires[0];
-  const pairSummary = computePairTelemetry(
-    selectedTires,
-    vehicle.current_odometer
+  const pairSummary = useMemo(
+    () => computePairTelemetry(selectedTires, vehicle.current_odometer),
+    [selectedTires, vehicle.current_odometer]
   );
 
-  useEffect(() => {
-    setEditingTarget(false);
-    if (pairSummary) {
-      setTargetInput(String(pairSummary.targetKm));
-    }
-  }, [primary?.id, selectedTires.length, pairSummary?.targetKm]);
-
-  if (!primary || !pairSummary) {
+  const overviewStats = useMemo(() => {
     const tireStats = allVehicleTires.map((t) => ({
       tire: t,
       telemetry: computeTireTelemetry(t, vehicle.current_odometer),
@@ -166,7 +157,24 @@ export const TireInspectorPanel: React.FC<TireInspectorPanelProps> = ({
       (s) => s.telemetry.health === 'healthy'
     ).length;
 
-    const attentionList = [...criticalList, ...warningList].slice(0, 6);
+    return {
+      criticalList,
+      warningList,
+      healthyCount,
+      attentionList: [...criticalList, ...warningList].slice(0, 6),
+    };
+  }, [allVehicleTires, vehicle.current_odometer]);
+
+  useEffect(() => {
+    setEditingTarget(false);
+    if (pairSummary) {
+      setTargetInput(String(pairSummary.targetKm));
+    }
+  }, [primary?.id, selectedTires.length, pairSummary?.targetKm]);
+
+  if (!primary || !pairSummary) {
+    const { criticalList, warningList, healthyCount, attentionList } =
+      overviewStats;
 
     return (
       <div className="space-y-4">
@@ -763,3 +771,5 @@ export const TireInspectorPanel: React.FC<TireInspectorPanelProps> = ({
     </motion.div>
   );
 };
+
+export const TireInspectorPanel = React.memo(TireInspectorPanelComponent);

@@ -260,3 +260,37 @@ CREATE TABLE oil_service_history (
 - **Component Memoization:** `React.memo` on `TireUnit`, `LorryVectorSvg`, `OilTrackerPanel`, `DieselTripMasterPanel`, and `MastersPanel`; `useMemo` derived fleet summaries & stats keyed strictly by entity arrays.
 - **GPU-Only Animations:** Camera pan/zoom uses `transform` (`scale`, `x`, `y`) with `will-change-transform`, progress bars animate `scaleX` (`transform-origin: left`), and `layoutId` handles tab/pill transitions without layout thrashing.
 - **Non-Blocking Filtering & Modals:** `useDeferredValue` on search inside `DieselTripMasterPanel`, progressive row slicing (`20` rows + `Show More`), debounced `localStorage` writes (`150ms`), and conditionally mounted modals (`QuickTripModal`, `QuickOilModal`, `TireReplacementModal`, `VehicleConfigModal`, `TripDetailModal`).
+
+---
+
+## 8. Recent UI/UX & Theme Architecture Log (2026-12-09)
+
+### 8.1 Theme Pair: Glacier Cyan (Light Default) + Obsidian Cyan (Dark)
+- **Light (`Glacier Cyan`, Default):** Ice-mist canvas (`#F1F7FA`), frosted white surfaces (`#FFFFFF` / `rgba(255,255,255,0.84)`), deep Arctic Slate ink (`#0B1922`), Ocean Cyan hero gradient (`#0D2231 → #0284C7`), and Sky Cyan accents (`#0284C7` / `#0369A1`).
+- **Dark (`Obsidian Cyan`):** Deep titanium canvas (`#0B1016`), smoked slate surfaces (`#161E29` / `rgba(22,30,41,0.84)`), Ice Cyan accents (`#38BDF8` / `#7DD3FC`), and deep Ocean Slate hero (`#132238 → #0C4A6E`).
+- **Dual-Scheme Preference (`light` | `dark` | `system`):** Persisted via AsyncStorage (`axlepulse_mobile_theme_v2`) in Mobile ([ThemeProvider.tsx](file:///d:/Projects/Truck/mobile/src/ui/theme/ThemeProvider.tsx)) and `localStorage` (`axle_pulse_theme_v2`) in Web ([useTheme.tsx](file:///d:/Projects/Truck/src/store/useTheme.tsx)).
+
+### 8.2 Two-Tier Navigation & Unified Management Architecture
+- **4-Tab Floating `GlassTabBar`:** Simplified everyday navigation to **`Home` · `Manage` · `Trips` · `Insights`** in both [GlassTabBar.tsx](file:///d:/Projects/Truck/mobile/src/components/shell/GlassTabBar.tsx) and [GlassTabBar.tsx](file:///d:/Projects/Truck/src/components/layout/GlassTabBar.tsx).
+- **Unified `Manage` Workspace Split:** Consolidated tyre/chassis inspection and oil/grease intervals under **Management** (`chassis.tsx` on Mobile, `activeTab === 'manage'` in Web [App.tsx](file:///d:/Projects/Truck/src/App.tsx)) with a 2-option segmented switcher for **`Tyre Management`** vs. **`Oil & Grease`** plus quick lorry switcher pills.
+- **Scrollable Borewise-Style Top Row (`ScrollHeader`):** Removed sticky top header chrome; `☰` MenuButton + Date/Greeting (or vehicle/section label) now live inside the scrollable viewport ([ScrollHeader.tsx](file:///d:/Projects/Truck/mobile/src/components/shell/ScrollHeader.tsx), [ScrollHeader.tsx](file:///d:/Projects/Truck/src/components/layout/ScrollHeader.tsx)) and scroll off screen with content.
+- **Left Slide-Out Side Menu Drawer (`☰`):** Added [SideMenuDrawer.tsx](file:///d:/Projects/Truck/mobile/src/components/shell/SideMenuDrawer.tsx) + [useShell.tsx](file:///d:/Projects/Truck/mobile/src/store/useShell.tsx) (Mobile) and [SideMenuDrawer.tsx](file:///d:/Projects/Truck/src/components/layout/SideMenuDrawer.tsx) (Web) with grouped shortcuts:
+  - **Overview:** `Home`, `Insights`
+  - **Quick Navigation:** Direct separate shortcuts to **`Tyre Management`** and **`Oil & Grease`**, plus **`Trips & Diesel`**
+  - **Masters:** `Lorries (10W–16W)`, `Routes & km/L Goals`, `Drivers`, and **`Tyre History Archive`**
+  - **App:** **`Master Settings`**
+
+### 8.3 Owner-First `Truck at glance` Home & `Master Settings` Customization
+- **Home Screen (`Truck at glance`):** Displays configurable cards ([index.tsx](file:///d:/Projects/Truck/mobile/src/app/(tabs)/index.tsx), [HomeScreen.tsx](file:///d:/Projects/Truck/src/components/screens/HomeScreen.tsx)):
+  1. `heroMileage` — Fleet Efficiency (`km/L`), `On Trip · Service Bay` badge, Total Distance, Diesel (`L`), and `Tyre · Oil` alert counts
+  2. `quickActions` — 4 uniform one-tap tiles (`Log Trip`, `Manage`, `Chassis`, `Insights`)
+  3. `fleetLorries` — Fleet Lorries matrix (`reg_number`, wheel badge, odometer, `km/L`, `Trip`/`Bay`/`Idle` status)
+  4. `needsAction` — Prioritized fleet action items (`Top 3` + `See all`)
+  5. `lastHandover` — Latest completed trip summary strip
+- **Home Section Persistence (`homeSectionsStore`):** Implemented `useSyncExternalStore` + AsyncStorage/localStorage stores ([homeSectionsStore.ts](file:///d:/Projects/Truck/mobile/src/store/homeSectionsStore.ts), [homeSectionsStore.ts](file:///d:/Projects/Truck/src/store/homeSectionsStore.ts)) controlled exclusively from **`Master Settings`** inside the Side Menu ([settings.tsx](file:///d:/Projects/Truck/mobile/src/app/(tabs)/settings.tsx), [MasterSettingsScreen.tsx](file:///d:/Projects/Truck/src/components/screens/MasterSettingsScreen.tsx))—keeping Home free of any customize button.
+
+### 8.4 Verification Snapshot (2026-12-09)
+- **Web Build:** `pnpm run build` (`tsc -b && vite build`, 2,680 modules) — Passed.
+- **Web Unit Tests:** `pnpm test` (`vitest run`, 7/7 tests in `src/utils/telemetry.test.ts`) — Passed.
+- **Mobile TypeScript Check:** `npm --prefix d:\Projects\Truck\mobile run typecheck` (`tsc --noEmit`) — Passed.
+- **Mobile Android Expo Bundle:** `npx expo export --platform android --output-dir dist-verify` (`EXPO_NO_TELEMETRY=1`, 1,813 modules, `4.4MB` `.hbc`) — Passed.

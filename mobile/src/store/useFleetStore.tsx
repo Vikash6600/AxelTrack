@@ -8,6 +8,14 @@ import React, {
   useState,
 } from 'react';
 import {
+  dispatchMutationRemote,
+  fetchSnapshotRemote,
+  flushOutboxRemote,
+  isApiConfigured,
+  resetDemoRemote,
+  subscribeBackendContext,
+} from '../api/fleetApi';
+import {
   buildDefaultOilServices,
   createSeedFleetState,
   DEFAULT_SEED_ROUTES,
@@ -23,6 +31,7 @@ import type {
   WheelConfig,
 } from '../types/fleet';
 import { getExpectedTireSlots } from '../utils/axleLayouts';
+import { setFocusedTireId } from './tireFocusStore';
 import { todayIsoDate } from '../utils/format';
 import {
   computeVehicleFleetSummary,
@@ -82,11 +91,9 @@ interface FleetContextValue {
   state: FleetState;
   hydrated: boolean;
   selectedVehicleId: string;
-  selectedVehicle: Vehicle;
+  selectedVehicle: Vehicle | undefined;
   fleetSummaries: VehicleFleetSummary[];
-  selectedSummary: VehicleFleetSummary;
-  focusedTireId: string | null;
-  setFocusedTireId: (tireId: string | null) => void;
+  selectedSummary: VehicleFleetSummary | undefined;
   selectVehicle: (vehicleId: string) => void;
   addVehicle: (input: AddVehicleInput) => Vehicle;
   updateVehicle: (
@@ -144,48 +151,92 @@ function reconcileTiresForVehicle(
   return [...otherTires, ...nextForVehicle];
 }
 
+function createEmptyFleetState(): FleetState {
+  return {
+    vehicles: [],
+    routes: [],
+    drivers: [],
+    trips: [],
+    tire_positions: [],
+    tire_history: [],
+    oil_services: [],
+  };
+}
+
 export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [state, setState] = useState<FleetState>(() => createSeedFleetState());
+  const [state, setState] = useState<FleetState>(() =>
+    isApiConfigured() ? createEmptyFleetState() : createSeedFleetState()
+  );
   const [hydrated, setHydrated] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
     () => state.vehicles[0]?.id ?? ''
   );
-  const [focusedTireId, setFocusedTireId] = useState<string | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<FleetState>;
-          if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
-            const seed = createSeedFleetState();
-            const restored: FleetState = {
-              vehicles: parsed.vehicles,
-              routes:
-                Array.isArray(parsed.routes) && parsed.routes.length > 0
-                  ? parsed.routes
-                  : DEFAULT_SEED_ROUTES.map((r) => ({ ...r })),
-              drivers: Array.isArray(parsed.drivers) ? parsed.drivers : seed.drivers,
-              trips: Array.isArray(parsed.trips) ? parsed.trips : seed.trips,
-              tire_positions: Array.isArray(parsed.tire_positions)
-                ? parsed.tire_positions
-                : seed.tire_positions,
-              tire_history: Array.isArray(parsed.tire_history)
-                ? parsed.tire_history
-                : [],
-              oil_services: Array.isArray(parsed.oil_services)
-                ? parsed.oil_services
-                : seed.oil_services,
-            };
-            setState(restored);
-            setSelectedVehicleId(restored.vehicles[0].id);
+    let cancelled = false;
+    const syncRemote = () => {
+      flushOutboxRemote()
+        .then(() => fetchSnapshotRemote())
+        .then((snap) => {
+          if (!cancelled && snap?.data && Array.isArray(snap.data.vehicles)) {
+            setState(snap.data);
+            setSelectedVehicleId((cur) =>
+              snap.data.vehicles.some((v) => v.id === cur)
+                ? cur
+                : snap.data.vehicles[0]?.id ?? ''
+            );
           }
-        }
-      })
-      .catch(() => {})
-      .finally(() => setHydrated(true));
+        })
+        .catch(() => {});
+    };
+
+    if (isApiConfigured()) {
+      setHydrated(true);
+      syncRemote();
+    } else {
+      AsyncStorage.getItem(STORAGE_KEY)
+        .then((raw) => {
+          if (raw) {
+            const parsed = JSON.parse(raw) as Partial<FleetState>;
+            if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
+              const seed = createSeedFleetState();
+              const restored: FleetState = {
+                vehicles: parsed.vehicles,
+                routes:
+                  Array.isArray(parsed.routes) && parsed.routes.length > 0
+                    ? parsed.routes
+                    : DEFAULT_SEED_ROUTES.map((r) => ({ ...r })),
+                drivers: Array.isArray(parsed.drivers) ? parsed.drivers : seed.drivers,
+                trips: Array.isArray(parsed.trips) ? parsed.trips : seed.trips,
+                tire_positions: Array.isArray(parsed.tire_positions)
+                  ? parsed.tire_positions
+                  : seed.tire_positions,
+                tire_history: Array.isArray(parsed.tire_history)
+                  ? parsed.tire_history
+                  : [],
+                oil_services: Array.isArray(parsed.oil_services)
+                  ? parsed.oil_services
+                  : seed.oil_services,
+              };
+              setState(restored);
+              setSelectedVehicleId(restored.vehicles[0]?.id ?? '');
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          setHydrated(true);
+          syncRemote();
+        });
+    }
+
+    const unsub = subscribeBackendContext(syncRemote);
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {
@@ -245,11 +296,13 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
     setSelectedVehicleId(id);
     setFocusedTireId(null);
 
+    void dispatchMutationRemote('ADD_VEHICLE', { id, ...input });
     return newVehicle;
   }, []);
 
   const updateVehicle = useCallback(
     (vehicleId: string, patch: Partial<Omit<Vehicle, 'id'>>) => {
+      void dispatchMutationRemote('UPDATE_VEHICLE', { vehicleId, patch });
       setState((prev) => {
         const existing = prev.vehicles.find((v) => v.id === vehicleId);
         if (!existing) return prev;
@@ -295,10 +348,12 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
       target_mileage_kml: Math.max(0.5, Number(input.target_mileage_kml) || 4.0),
     };
     setState((prev) => ({ ...prev, routes: [...prev.routes, newRoute] }));
+    void dispatchMutationRemote('ADD_ROUTE', { id: newRoute.id, ...input });
     return newRoute;
   }, []);
 
   const updateRoute = useCallback((routeId: string, input: RouteInput) => {
+    void dispatchMutationRemote('UPDATE_ROUTE', { routeId, ...input });
     setState((prev) => ({
       ...prev,
       routes: prev.routes.map((r) =>
@@ -321,6 +376,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const deleteRoute = useCallback((routeId: string) => {
+    void dispatchMutationRemote('DELETE_ROUTE', { routeId });
     setState((prev) => ({
       ...prev,
       routes: prev.routes.filter((r) => r.id !== routeId),
@@ -334,11 +390,13 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
       phone: input.phone.trim() || '+91 —',
     };
     setState((prev) => ({ ...prev, drivers: [...prev.drivers, newDriver] }));
+    void dispatchMutationRemote('ADD_DRIVER', { id: newDriver.id, ...input });
     return newDriver;
   }, []);
 
   const updateDriver = useCallback(
     (driverId: string, input: { name: string; phone: string }) => {
+      void dispatchMutationRemote('UPDATE_DRIVER', { driverId, ...input });
       setState((prev) => ({
         ...prev,
         drivers: prev.drivers.map((d) =>
@@ -356,6 +414,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const replaceTires = useCallback((input: ReplaceTiresInput) => {
+    void dispatchMutationRemote('REPLACE_TIRES', { ...input });
     setState((prev) => {
       const targetIds = new Set(input.positionIds);
       const removedRecords: TireHistoryRecord[] = [];
@@ -404,6 +463,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateTireTarget = useCallback(
     (positionIds: string[], targetKm: number) => {
+      void dispatchMutationRemote('UPDATE_TIRE_TARGET', { positionIds, target_km: targetKm });
       const safeTarget = Math.max(1000, Math.round(targetKm));
       const idSet = new Set(positionIds);
       setState((prev) => ({
@@ -417,6 +477,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const logOilService = useCallback((input: LogOilServiceInput) => {
+    void dispatchMutationRemote('LOG_OIL_SERVICE', { ...input });
     setState((prev) => ({
       ...prev,
       oil_services: prev.oil_services.map((service) => {
@@ -440,6 +501,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateOilInterval = useCallback(
     (serviceId: string, intervalKm: number) => {
+      void dispatchMutationRemote('UPDATE_OIL_INTERVAL', { serviceId, interval_km: intervalKm });
       const safeInterval = Math.max(1000, Math.round(intervalKm));
       setState((prev) => ({
         ...prev,
@@ -543,6 +605,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
         return { ...prev, drivers, trips, vehicles };
       });
 
+      void dispatchMutationRemote('LOG_HANDOVER_TRIP', { ...input });
       return { ok: true };
     },
     []
@@ -553,6 +616,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
     setState(fresh);
     setSelectedVehicleId(fresh.vehicles[0].id);
     setFocusedTireId(null);
+    void resetDemoRemote();
   }, []);
 
   const fleetSummaries = useMemo(() => {
@@ -571,47 +635,69 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({
     state.trips,
   ]);
 
-  const selectedVehicle = useMemo(
+  const selectedVehicle = useMemo<Vehicle | undefined>(
     () =>
       state.vehicles.find((v) => v.id === selectedVehicleId) ??
       state.vehicles[0],
     [state.vehicles, selectedVehicleId]
   );
 
-  const selectedSummary = useMemo(
+  const selectedSummary = useMemo<VehicleFleetSummary | undefined>(
     () =>
-      fleetSummaries.find((s) => s.vehicle.id === selectedVehicle.id) ??
+      fleetSummaries.find((s) => s.vehicle.id === selectedVehicle?.id) ??
       fleetSummaries[0],
     [fleetSummaries, selectedVehicle]
   );
 
+  const contextValue = useMemo<FleetContextValue>(
+    () => ({
+      state,
+      hydrated,
+      selectedVehicleId,
+      selectedVehicle,
+      fleetSummaries,
+      selectedSummary,
+      selectVehicle,
+      addVehicle,
+      updateVehicle,
+      addRoute,
+      updateRoute,
+      deleteRoute,
+      addDriver,
+      updateDriver,
+      replaceTires,
+      updateTireTarget,
+      logOilService,
+      updateOilInterval,
+      logTrip,
+      resetDemoData,
+    }),
+    [
+      state,
+      hydrated,
+      selectedVehicleId,
+      selectedVehicle,
+      fleetSummaries,
+      selectedSummary,
+      selectVehicle,
+      addVehicle,
+      updateVehicle,
+      addRoute,
+      updateRoute,
+      deleteRoute,
+      addDriver,
+      updateDriver,
+      replaceTires,
+      updateTireTarget,
+      logOilService,
+      updateOilInterval,
+      logTrip,
+      resetDemoData,
+    ]
+  );
+
   return (
-    <FleetContext.Provider
-      value={{
-        state,
-        hydrated,
-        selectedVehicleId,
-        selectedVehicle,
-        fleetSummaries,
-        selectedSummary,
-        focusedTireId,
-        setFocusedTireId,
-        selectVehicle,
-        addVehicle,
-        updateVehicle,
-        addRoute,
-        updateRoute,
-        deleteRoute,
-        addDriver,
-        updateDriver,
-        replaceTires,
-        updateTireTarget,
-        logOilService,
-        updateOilInterval,
-        logTrip,
-        resetDemoData,
-      }}
-    >
+    <FleetContext.Provider value={contextValue}>
       {children}
     </FleetContext.Provider>
   );

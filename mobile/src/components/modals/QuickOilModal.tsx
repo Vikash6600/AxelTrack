@@ -25,9 +25,9 @@ export const QuickOilModal: React.FC = () => {
   const { state, selectedVehicle, logOilService } = useFleetStore();
   const { quickOilOpen, closeQuickOil } = useModals();
 
-  const vehicleOils = state.oil_services.filter(
-    (o) => o.vehicle_id === selectedVehicle.id
-  );
+  const vehicleOils = selectedVehicle
+    ? state.oil_services.filter((o) => o.vehicle_id === selectedVehicle.id)
+    : [];
 
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [changedOdo, setChangedOdo] = useState('');
@@ -35,7 +35,7 @@ export const QuickOilModal: React.FC = () => {
   const [brandNote, setBrandNote] = useState('');
 
   useEffect(() => {
-    if (quickOilOpen && vehicleOils.length > 0) {
+    if (quickOilOpen && selectedVehicle && vehicleOils.length > 0) {
       const mostDue = [...vehicleOils].sort(
         (a, b) =>
           computeOilTelemetry(b, selectedVehicle.current_odometer).percentUsed -
@@ -46,9 +46,9 @@ export const QuickOilModal: React.FC = () => {
       setChangedDate(todayIsoDate());
       setBrandNote('');
     }
-  }, [quickOilOpen, selectedVehicle.id]);
+  }, [quickOilOpen, selectedVehicle?.id]);
 
-  if (!quickOilOpen) return null;
+  if (!quickOilOpen || !selectedVehicle) return null;
 
   const handleSave = () => {
     const odo = Number(changedOdo);
@@ -120,15 +120,39 @@ export const QuickOilModal: React.FC = () => {
                       {
                         backgroundColor: active
                           ? colors.accentSoft
-                          : colors.surfaceMuted,
+                          : colors.surface,
                         borderColor: active ? colors.accent : colors.line,
+                        borderWidth: active ? 2 : 1.2,
                       },
                     ]}
                   >
-                    <Text style={[type.subtitle, { fontSize: 13 }]}>
-                      {meta.shortLabel}
-                    </Text>
-                    <Text style={[type.caption, { marginTop: 2 }]}>
+                    <View style={styles.oilHeader}>
+                      <Text
+                        style={[
+                          type.subtitle,
+                          {
+                            fontSize: 13,
+                            color: active ? colors.accentStrong : colors.ink,
+                          },
+                        ]}
+                      >
+                        {meta.shortLabel}
+                      </Text>
+                      <MaterialCommunityIcons
+                        name={active ? 'check-circle' : 'circle-outline'}
+                        size={15}
+                        color={active ? colors.accent : colors.inkFaint}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        type.caption,
+                        {
+                          marginTop: 3,
+                          color: active ? colors.accentStrong : colors.inkMuted,
+                        },
+                      ]}
+                    >
                       {Math.round(tel.percentUsed)}% ·{' '}
                       {getOilHealthLabel(tel.health)}
                     </Text>
@@ -267,6 +291,12 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: radius.md,
     borderWidth: 1,
+  },
+  oilHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
   rowGap: {
     flexDirection: 'row',

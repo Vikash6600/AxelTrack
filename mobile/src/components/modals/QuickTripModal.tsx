@@ -28,7 +28,7 @@ export const QuickTripModal: React.FC = () => {
   const { state, selectedVehicle, logTrip } = useFleetStore();
   const { quickTripOpen, closeQuickTrip } = useModals();
 
-  const [vehicleId, setVehicleId] = useState(selectedVehicle.id);
+  const [vehicleId, setVehicleId] = useState(selectedVehicle?.id ?? '');
   const [driverMode, setDriverMode] = useState<'existing' | 'new'>('existing');
   const [driverId, setDriverId] = useState(state.drivers[0]?.id ?? '');
   const [newDriverName, setNewDriverName] = useState('');
@@ -48,7 +48,7 @@ export const QuickTripModal: React.FC = () => {
     state.vehicles.find((v) => v.id === vehicleId) ?? selectedVehicle;
 
   useEffect(() => {
-    if (quickTripOpen) {
+    if (quickTripOpen && selectedVehicle) {
       setVehicleId(selectedVehicle.id);
       setStartOdo(String(selectedVehicle.current_odometer));
       setEndOdo('');
@@ -69,7 +69,7 @@ export const QuickTripModal: React.FC = () => {
   const routeName =
     selectedRouteId === 'custom'
       ? customRoute
-      : activeRouteObj?.name ?? activeVehicle.active_route;
+      : activeRouteObj?.name ?? activeVehicle?.active_route ?? '';
 
   const startNum = Number(startOdo);
   const endNum = Number(endOdo);
@@ -96,6 +96,7 @@ export const QuickTripModal: React.FC = () => {
   }, [validPreview, previewMileage, selectedRouteId, routeName, state.routes]);
 
   const handleSave = () => {
+    if (!activeVehicle) return;
     setError(null);
     const res = logTrip({
       vehicle_id: activeVehicle.id,
@@ -117,7 +118,7 @@ export const QuickTripModal: React.FC = () => {
     closeQuickTrip();
   };
 
-  if (!quickTripOpen) return null;
+  if (!quickTripOpen || !activeVehicle) return null;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={closeQuickTrip}>
@@ -184,8 +185,8 @@ export const QuickTripModal: React.FC = () => {
                         styles.chip,
                         {
                           backgroundColor: active
-                            ? colors.accentSoft
-                            : colors.surfaceMuted,
+                            ? colors.accent
+                            : colors.surface,
                           borderColor: active ? colors.accent : colors.line,
                         },
                       ]}
@@ -195,7 +196,7 @@ export const QuickTripModal: React.FC = () => {
                           type.number,
                           {
                             fontSize: 12,
-                            color: active ? colors.accentStrong : colors.ink,
+                            color: active ? colors.onAccent : colors.ink,
                           },
                         ]}
                       >
@@ -242,8 +243,8 @@ export const QuickTripModal: React.FC = () => {
                           styles.chip,
                           {
                             backgroundColor: active
-                              ? colors.accentSoft
-                              : colors.surfaceMuted,
+                              ? colors.accent
+                              : colors.surface,
                             borderColor: active ? colors.accent : colors.line,
                           },
                         ]}
@@ -252,7 +253,7 @@ export const QuickTripModal: React.FC = () => {
                           style={[
                             type.label,
                             {
-                              color: active ? colors.accentStrong : colors.ink,
+                              color: active ? colors.onAccent : colors.ink,
                             },
                           ]}
                         >
@@ -319,8 +320,8 @@ export const QuickTripModal: React.FC = () => {
                         styles.chip,
                         {
                           backgroundColor: active
-                            ? colors.accentSoft
-                            : colors.surfaceMuted,
+                            ? colors.accent
+                            : colors.surface,
                           borderColor: active ? colors.accent : colors.line,
                         },
                       ]}
@@ -329,7 +330,8 @@ export const QuickTripModal: React.FC = () => {
                         style={[
                           type.caption,
                           {
-                            color: active ? colors.accentStrong : colors.ink,
+                            fontFamily: active ? fonts.bold : fonts.semibold,
+                            color: active ? colors.onAccent : colors.ink,
                           },
                         ]}
                       >
@@ -345,8 +347,8 @@ export const QuickTripModal: React.FC = () => {
                     {
                       backgroundColor:
                         selectedRouteId === 'custom'
-                          ? colors.accentSoft
-                          : colors.surfaceMuted,
+                          ? colors.accent
+                          : colors.surface,
                       borderColor:
                         selectedRouteId === 'custom'
                           ? colors.accent
@@ -354,7 +356,21 @@ export const QuickTripModal: React.FC = () => {
                     },
                   ]}
                 >
-                  <Text style={[type.caption, { color: colors.ink }]}>
+                  <Text
+                    style={[
+                      type.caption,
+                      {
+                        fontFamily:
+                          selectedRouteId === 'custom'
+                            ? fonts.bold
+                            : fonts.semibold,
+                        color:
+                          selectedRouteId === 'custom'
+                            ? colors.onAccent
+                            : colors.ink,
+                      },
+                    ]}
+                  >
                     Custom Route...
                   </Text>
                 </Pressable>

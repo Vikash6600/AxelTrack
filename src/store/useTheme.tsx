@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { dispatchMutationRemote } from '../api/fleetApi';
 
 export type ThemeScheme = 'dark' | 'light';
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -63,10 +64,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [scheme, preference]);
 
-  const setPreference = (pref: ThemePreference) => setPreferenceState(pref);
-  const setScheme = (next: ThemeScheme) => setPreferenceState(next);
+  const setPreference = (pref: ThemePreference) => {
+    setPreferenceState(pref);
+    void dispatchMutationRemote('UPDATE_PREFERENCES', { theme_mode: pref });
+  };
+  const setScheme = (next: ThemeScheme) => setPreference(next);
   const toggleScheme = () =>
-    setPreferenceState(scheme === 'dark' ? 'light' : 'dark');
+    setPreference(scheme === 'dark' ? 'light' : 'dark');
 
   return (
     <ThemeContext.Provider

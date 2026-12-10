@@ -39,7 +39,7 @@ export const TireReplacementModal: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (replaceState) {
+    if (replaceState && selectedVehicle) {
       setTireType('Original');
       setBrand('MRF Muscle Lug 295/90R20');
       setFittedOdo(String(selectedVehicle.current_odometer));
@@ -47,9 +47,9 @@ export const TireReplacementModal: React.FC = () => {
       setTargetKm(String(DEFAULT_TIRE_TARGET_KM.Original));
       setError(null);
     }
-  }, [replaceState, selectedVehicle.current_odometer]);
+  }, [replaceState, selectedVehicle?.current_odometer]);
 
-  if (!replaceState || replaceState.tires.length === 0) return null;
+  if (!replaceState || !selectedVehicle || replaceState.tires.length === 0) return null;
 
   const primary = replaceState.tires[0];
   const positionLabel = formatTirePositionName(
@@ -157,30 +157,61 @@ export const TireReplacementModal: React.FC = () => {
               </Text>
             </View>
 
-            <View style={styles.rowGap}>
-              {(['Original', 'Retreaded'] as TireType[]).map((tt) => {
-                const active = tireType === tt;
-                return (
-                  <Pressable
-                    key={tt}
-                    onPress={() => handleTypeSelect(tt)}
-                    style={[
-                      styles.typeBtn,
-                      {
-                        backgroundColor: active
-                          ? colors.accentSoft
-                          : colors.surfaceMuted,
-                        borderColor: active ? colors.accent : colors.line,
-                      },
-                    ]}
-                  >
-                    <Text style={[type.subtitle, { fontSize: 13 }]}>{tt}</Text>
-                    <Text style={type.caption}>
-                      Target {formatKm(DEFAULT_TIRE_TARGET_KM[tt])}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>
+                New Tire Type
+              </Text>
+              <View style={styles.rowGap}>
+                {(['Original', 'Retreaded'] as TireType[]).map((tt) => {
+                  const active = tireType === tt;
+                  return (
+                    <Pressable
+                      key={tt}
+                      onPress={() => handleTypeSelect(tt)}
+                      style={[
+                        styles.typeBtn,
+                        {
+                          backgroundColor: active
+                            ? colors.accentSoft
+                            : colors.surface,
+                          borderColor: active ? colors.accent : colors.line,
+                          borderWidth: active ? 2 : 1.2,
+                        },
+                      ]}
+                    >
+                      <View style={styles.typeHeader}>
+                        <Text
+                          style={[
+                            type.subtitle,
+                            {
+                              fontSize: 13,
+                              color: active ? colors.accentStrong : colors.ink,
+                            },
+                          ]}
+                        >
+                          {tt}
+                        </Text>
+                        <MaterialCommunityIcons
+                          name={active ? 'check-circle' : 'circle-outline'}
+                          size={16}
+                          color={active ? colors.accent : colors.inkFaint}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          type.caption,
+                          {
+                            color: active ? colors.accentStrong : colors.inkMuted,
+                            marginTop: 2,
+                          },
+                        ]}
+                      >
+                        Target {formatKm(DEFAULT_TIRE_TARGET_KM[tt])}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
 
             <View>
@@ -202,23 +233,45 @@ export const TireReplacementModal: React.FC = () => {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6, marginTop: 8 }}
+                contentContainerStyle={{ gap: 8, marginTop: 10 }}
               >
-                {BRAND_SUGGESTIONS.map((b) => (
-                  <Pressable
-                    key={b}
-                    onPress={() => setBrand(b)}
-                    style={[
-                      styles.suggestChip,
-                      {
-                        backgroundColor: colors.surfaceMuted,
-                        borderColor: colors.line,
-                      },
-                    ]}
-                  >
-                    <Text style={type.caption}>{b.split(' ').slice(0, 2).join(' ')}</Text>
-                  </Pressable>
-                ))}
+                {BRAND_SUGGESTIONS.map((b) => {
+                  const selected =
+                    brand.trim().toLowerCase() === b.toLowerCase();
+                  return (
+                    <Pressable
+                      key={b}
+                      onPress={() => setBrand(b)}
+                      style={[
+                        styles.suggestChip,
+                        {
+                          backgroundColor: selected
+                            ? colors.accent
+                            : colors.surface,
+                          borderColor: selected ? colors.accent : colors.line,
+                          borderWidth: selected ? 1.5 : 1.2,
+                        },
+                      ]}
+                    >
+                      {selected && (
+                        <MaterialCommunityIcons
+                          name="check"
+                          size={13}
+                          color={colors.onAccent}
+                        />
+                      )}
+                      <Text
+                        style={{
+                          fontFamily: selected ? fonts.bold : fonts.semibold,
+                          fontSize: 12,
+                          color: selected ? colors.onAccent : colors.ink,
+                        }}
+                      >
+                        {b.split(' ').slice(0, 2).join(' ')}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </ScrollView>
             </View>
 
@@ -361,7 +414,12 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 12,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.2,
+  },
+  typeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   input: {
     borderWidth: 1,
@@ -372,10 +430,13 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
   },
   suggestChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1.2,
   },
   submitBtn: {
     flexDirection: 'row',

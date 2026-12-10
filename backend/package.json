@@ -1,0 +1,14 @@
+{
+  "name": "axlepulse-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AxlePulse heavy commercial truck maintenance, fuel mileage & tyre telemetry API server",
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test tests/api.e2e.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

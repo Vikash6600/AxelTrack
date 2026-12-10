@@ -36,7 +36,7 @@ export const VehicleConfigModal: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (vehicleModalMode === 'edit') {
+    if (vehicleModalMode === 'edit' && selectedVehicle) {
       setRegNumber(selectedVehicle.reg_number);
       setModelName(selectedVehicle.model_name ?? '');
       setWheelConfig(selectedVehicle.wheel_config);
@@ -77,7 +77,7 @@ export const VehicleConfigModal: React.FC = () => {
     };
     if (vehicleModalMode === 'add') {
       addVehicle(payload);
-    } else {
+    } else if (selectedVehicle) {
       updateVehicle(selectedVehicle.id, payload);
     }
     closeVehicleModal();
@@ -183,25 +183,51 @@ export const VehicleConfigModal: React.FC = () => {
                         {
                           backgroundColor: active
                             ? colors.accentSoft
-                            : colors.surfaceMuted,
+                            : colors.surface,
                           borderColor: active ? colors.accent : colors.line,
+                          borderWidth: active ? 2 : 1.2,
                         },
                       ]}
                     >
                       <View style={styles.rowBetween}>
-                        <Text style={[type.subtitle, { fontSize: 13 }]}>
-                          {opt.label}
-                        </Text>
                         <Text
                           style={[
-                            type.number,
-                            { fontSize: 11, color: colors.accent },
+                            type.subtitle,
+                            {
+                              fontSize: 13,
+                              color: active ? colors.accentStrong : colors.ink,
+                            },
                           ]}
                         >
-                          {opt.badge}
+                          {opt.label}
                         </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text
+                            style={[
+                              type.number,
+                              {
+                                fontSize: 11,
+                                color: active ? colors.accentStrong : colors.inkMuted,
+                              },
+                            ]}
+                          >
+                            {opt.badge}
+                          </Text>
+                          <MaterialCommunityIcons
+                            name={active ? 'check-circle' : 'circle-outline'}
+                            size={15}
+                            color={active ? colors.accent : colors.inkFaint}
+                          />
+                        </View>
                       </View>
-                      <Text style={type.caption}>{opt.summary}</Text>
+                      <Text
+                        style={[
+                          type.caption,
+                          { color: active ? colors.accentStrong : colors.inkMuted },
+                        ]}
+                      >
+                        {opt.summary}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -244,8 +270,8 @@ export const VehicleConfigModal: React.FC = () => {
                           styles.statusChip,
                           {
                             backgroundColor: active
-                              ? colors.accentSoft
-                              : colors.surfaceMuted,
+                              ? colors.accent
+                              : colors.surface,
                             borderColor: active ? colors.accent : colors.line,
                           },
                         ]}
@@ -253,7 +279,10 @@ export const VehicleConfigModal: React.FC = () => {
                         <Text
                           style={[
                             type.caption,
-                            { color: active ? colors.accentStrong : colors.ink },
+                            {
+                              fontFamily: active ? fonts.bold : fonts.semibold,
+                              color: active ? colors.onAccent : colors.ink,
+                            },
                           ]}
                         >
                           {st}

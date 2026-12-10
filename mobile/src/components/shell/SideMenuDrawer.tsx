@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../../store/useAuth';
 import { useFleetStore } from '../../store/useFleetStore';
 import { useShell } from '../../store/useShell';
 import { useAppTheme } from '../../ui/theme/ThemeProvider';
@@ -29,6 +30,7 @@ export const SideMenuDrawer: React.FC = () => {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const { colors } = useAppTheme();
+  const { status, isConfigured, email, membership, signOut, exitOfflineDemo } = useAuth();
   const { selectedSummary } = useFleetStore();
   const {
     drawerOpen,
@@ -240,16 +242,70 @@ export const SideMenuDrawer: React.FC = () => {
         </ScrollView>
 
         <View style={[styles.footer, { borderTopColor: colors.line }]}>
-          <Text
-            style={{
-              fontFamily: fonts.medium,
-              fontSize: 11,
-              color: colors.inkFaint,
-              textAlign: 'center',
-            }}
-          >
-            Owner Mode · Cyan Telemetry
-          </Text>
+          {status === 'signedIn' && membership ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontFamily: fonts.bold, fontSize: 11, color: colors.ink }}
+                >
+                  {membership.orgName} ({membership.role})
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontFamily: fonts.regular, fontSize: 10, color: colors.inkFaint }}
+                >
+                  {email ?? 'Connected to Supabase'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  closeDrawer();
+                  void signOut();
+                }}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  backgroundColor: colors.surfaceMuted,
+                }}
+              >
+                <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: colors.ink }}>
+                  Sign Out
+                </Text>
+              </Pressable>
+            </View>
+          ) : isConfigured ? (
+            <Pressable
+              onPress={() => {
+                closeDrawer();
+                exitOfflineDemo();
+              }}
+              style={{
+                paddingVertical: 8,
+                borderRadius: 10,
+                alignItems: 'center',
+                backgroundColor: colors.accentSoft,
+              }}
+            >
+              <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: colors.accentStrong }}>
+                Sign In to Supabase Cloud
+              </Text>
+            </Pressable>
+          ) : (
+            <Text
+              style={{
+                fontFamily: fonts.medium,
+                fontSize: 11,
+                color: colors.inkFaint,
+                textAlign: 'center',
+              }}
+            >
+              Owner Mode · Cyan Telemetry
+            </Text>
+          )}
         </View>
       </Animated.View>
     </View>

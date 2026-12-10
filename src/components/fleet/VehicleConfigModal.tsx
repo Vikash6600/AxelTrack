@@ -190,35 +190,59 @@ export const VehicleConfigModal: React.FC<VehicleConfigModalProps> = ({
                       key={opt.config}
                       type="button"
                       onClick={() => setWheelConfig(opt.config)}
-                      className="p-2.5 rounded-xl border text-left transition-all cursor-pointer"
+                      className="p-2.5 rounded-xl text-left transition-all cursor-pointer"
                       style={{
                         backgroundColor: active
                           ? 'var(--accent-soft)'
-                          : 'var(--surface-muted)',
-                        borderColor: active ? 'var(--accent)' : 'var(--line)',
+                          : 'var(--surface)',
+                        border: active
+                          ? '2px solid var(--accent)'
+                          : '1.5px solid var(--line)',
                       }}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span
                           className="text-xs font-bold"
-                          style={{ color: 'var(--ink)' }}
+                          style={{
+                            color: active
+                              ? 'var(--accent-strong)'
+                              : 'var(--ink)',
+                          }}
                         >
                           {opt.label}
                         </span>
-                        <span
-                          className="px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular font-bold"
-                          style={{
-                            backgroundColor: 'var(--surface)',
-                            borderColor: 'var(--line)',
-                            color: 'var(--accent)',
-                          }}
-                        >
-                          {opt.badge}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular font-bold"
+                            style={{
+                              backgroundColor: active
+                                ? 'var(--accent)'
+                                : 'var(--surface-muted)',
+                              borderColor: active
+                                ? 'var(--accent)'
+                                : 'var(--line)',
+                              color: active
+                                ? 'var(--on-accent)'
+                                : 'var(--ink-muted)',
+                            }}
+                          >
+                            {opt.badge}
+                          </span>
+                          {active && (
+                            <CheckCircle2
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: 'var(--accent)' }}
+                            />
+                          )}
+                        </div>
                       </div>
                       <div
                         className="text-[11px] mt-0.5"
-                        style={{ color: 'var(--ink-muted)' }}
+                        style={{
+                          color: active
+                            ? 'var(--accent-strong)'
+                            : 'var(--ink-muted)',
+                        }}
                       >
                         {opt.summary}
                       </div>

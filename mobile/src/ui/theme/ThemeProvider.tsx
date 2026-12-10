@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
+import { dispatchMutationRemote } from '../../api/fleetApi';
 import {
   darkColors,
   lightColors,
@@ -53,6 +54,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     setPreferenceState(next);
     Appearance.setColorScheme(next === 'system' ? 'unspecified' : next);
     AsyncStorage.setItem(THEME_KEY, next).catch(() => {});
+    void dispatchMutationRemote('UPDATE_PREFERENCES', { theme_mode: next });
   }, []);
 
   const setScheme = useCallback(
