@@ -355,6 +355,7 @@ const FleetWorkspace: React.FC = () => {
                 onOpenManage={handleOpenManage}
                 onOpenInsights={() => setActiveTab('insights')}
                 onOpenTrips={() => setActiveTab('trips_diesel')}
+                onOpenLastTrip={(trip) => setSelectedTripForDetail(trip)}
                 onQuickTrip={() => setQuickTripOpen(true)}
               />
             </motion.div>

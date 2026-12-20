@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Circle,
@@ -286,10 +286,19 @@ export default function InsightsScreen() {
                   fill={active ? colors.accentStrong : colors.surface}
                   stroke={colors.accent}
                   strokeWidth={2}
-                  onPress={() => {
-                    setSelectedPointId(pt.trip.id);
-                    openTripDetail(pt.trip);
-                  }}
+                  {...(Platform.OS === 'web'
+                    ? ({
+                        onClick: () => {
+                          setSelectedPointId(pt.trip.id);
+                          openTripDetail(pt.trip);
+                        },
+                      } as object)
+                    : {
+                        onPress: () => {
+                          setSelectedPointId(pt.trip.id);
+                          openTripDetail(pt.trip);
+                        },
+                      })}
                 />
               );
             })}
@@ -389,7 +398,7 @@ export default function InsightsScreen() {
               </Text>
               <Text style={type.caption}>
                 Target {formatMileage(rs.route.target_mileage_kml)} ·{' '}
-                {rs.tripCount} trips
+                {rs.tripCount} {rs.tripCount === 1 ? 'trip' : 'trips'}
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>

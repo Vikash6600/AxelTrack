@@ -263,11 +263,11 @@ export const OilTrackerSection: React.FC<OilTrackerSectionProps> = ({
                         { backgroundColor: colors.surfaceMuted },
                       ]}
                     >
-                      <Text style={[type.caption, { color: colors.ink }]}>
+                      <Text style={[type.caption, { color: colors.ink, flex: 1, marginRight: 8 }]}>
                         {formatKm(rec.changed_odo)}
                         {rec.brand_note ? ` · ${rec.brand_note}` : ''}
                       </Text>
-                      <Text style={type.caption}>
+                      <Text style={[type.caption, { flexShrink: 0 }]}>
                         {formatShortDate(rec.changed_date)}
                       </Text>
                     </View>

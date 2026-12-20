@@ -612,6 +612,7 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+    minWidth: 0,
   },
   chip: {
     paddingHorizontal: 12,
@@ -620,6 +621,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   input: {
+    minWidth: 0,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: 12,

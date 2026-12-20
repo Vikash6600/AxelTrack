@@ -24,7 +24,7 @@ export const HOME_SECTION_META: ReadonlyArray<{
   {
     id: 'quickActions',
     title: 'Quick Actions Row',
-    description: 'Log Trip, Manage, Chassis & Insights one-tap tiles',
+    description: 'Log Trip, Chassis & Insights one-tap tiles',
   },
   {
     id: 'fleetLorries',

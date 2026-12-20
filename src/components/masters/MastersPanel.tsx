@@ -6,6 +6,7 @@ import {
   History,
   Plus,
   Route,
+  Search,
   Trash2,
   Truck,
   UserCheck,
@@ -105,6 +106,25 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('+91 ');
   const [showDriverForm, setShowDriverForm] = useState(false);
+
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyVehicleFilter, setHistoryVehicleFilter] = useState('all');
+
+  const filteredTireHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return tireHistory.filter((h) => {
+      if (historyVehicleFilter !== 'all' && h.vehicle_id !== historyVehicleFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const veh = vehicles.find((v) => v.id === h.vehicle_id);
+      return (
+        h.brand.toLowerCase().includes(q) ||
+        h.tire_type.toLowerCase().includes(q) ||
+        (veh?.reg_number.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [tireHistory, historySearch, historyVehicleFilter, vehicles]);
 
   const routeStats = useMemo(
     () => computeRouteStats(routes, trips),
@@ -399,7 +419,7 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
                   }}
                 >
                   <span>
-                    {rs.tripCount} trips ·{' '}
+                    {rs.tripCount} {rs.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
                     {formatIndianNumber(rs.totalDieselLiters)} L used
                   </span>
                   <span>
@@ -681,19 +701,65 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
       {/* 4. TYRE HISTORY ARCHIVE */}
       {subTab === 'history' && (
         <div className="space-y-3">
-          <span
-            className="text-xs font-bold uppercase tracking-wider block"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            Removed Tyres Archive ({tireHistory.length})
-          </span>
-          {tireHistory.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="text-xs font-bold uppercase tracking-wider"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              Removed Tyres Archive ({filteredTireHistory.length})
+            </span>
+
+            {tireHistory.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--line)',
+                  }}
+                >
+                  <Search className="w-3.5 h-3.5" style={{ color: 'var(--ink-muted)' }} />
+                  <input
+                    type="text"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    placeholder="Search brand, type, lorry..."
+                    aria-label="Search removed tyres"
+                    className="bg-transparent outline-none text-xs w-36 sm:w-44"
+                    style={{ color: 'var(--ink)' }}
+                  />
+                </div>
+                <select
+                  value={historyVehicleFilter}
+                  onChange={(e) => setHistoryVehicleFilter(e.target.value)}
+                  aria-label="Filter tyre history by lorry"
+                  className="px-2.5 py-1.5 rounded-xl border text-xs font-semibold outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--line)',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  <option value="all">All Lorries</option>
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.reg_number}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {filteredTireHistory.length === 0 ? (
             <div className="p-5 rounded-2xl liquid-glass text-xs" style={{ color: 'var(--ink-muted)' }}>
-              No removed tyres archived yet.
+              {tireHistory.length === 0
+                ? 'No removed tyres archived yet.'
+                : 'No removed tyres match the current filter.'}
             </div>
           ) : (
             <div className="space-y-2.5">
-              {tireHistory.map((h) => {
+              {filteredTireHistory.map((h) => {
                 const veh = vehicles.find((v) => v.id === h.vehicle_id);
                 const pos = tirePositions.find((t) => t.id === h.position_id);
                 const posLabel =

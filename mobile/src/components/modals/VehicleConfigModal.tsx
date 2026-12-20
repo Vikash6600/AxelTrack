@@ -234,63 +234,60 @@ export const VehicleConfigModal: React.FC = () => {
               </View>
             </View>
 
-            <View style={styles.rowGap}>
-              <View style={styles.flex1}>
-                <Text style={[type.label, { marginBottom: 6 }]}>
-                  Master Odo (km)
-                </Text>
-                <TextInput
-                  value={odometer}
-                  onChangeText={setOdometer}
-                  keyboardType="numeric"
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.surfaceMuted,
-                      borderColor: colors.line,
-                      color: colors.ink,
-                    },
-                  ]}
-                />
-              </View>
-              <View style={styles.flex1}>
-                <Text style={[type.label, { marginBottom: 6 }]}>Status</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 6 }}
-                >
-                  {STATUS_OPTIONS.map((st) => {
-                    const active = status === st;
-                    return (
-                      <Pressable
-                        key={st}
-                        onPress={() => setStatus(st)}
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>
+                Master Odo (km)
+              </Text>
+              <TextInput
+                value={odometer}
+                onChangeText={setOdometer}
+                keyboardType="numeric"
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.line,
+                    color: colors.ink,
+                    fontVariant: ['tabular-nums'],
+                    fontFamily: fonts.bold,
+                  },
+                ]}
+              />
+            </View>
+
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>Status</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {STATUS_OPTIONS.map((st) => {
+                  const active = status === st;
+                  return (
+                    <Pressable
+                      key={st}
+                      onPress={() => setStatus(st)}
+                      style={[
+                        styles.statusChip,
+                        {
+                          backgroundColor: active
+                            ? colors.accent
+                            : colors.surface,
+                          borderColor: active ? colors.accent : colors.line,
+                        },
+                      ]}
+                    >
+                      <Text
                         style={[
-                          styles.statusChip,
+                          type.caption,
                           {
-                            backgroundColor: active
-                              ? colors.accent
-                              : colors.surface,
-                            borderColor: active ? colors.accent : colors.line,
+                            fontFamily: active ? fonts.bold : fonts.semibold,
+                            color: active ? colors.onAccent : colors.ink,
                           },
                         ]}
                       >
-                        <Text
-                          style={[
-                            type.caption,
-                            {
-                              fontFamily: active ? fonts.bold : fonts.semibold,
-                              color: active ? colors.onAccent : colors.ink,
-                            },
-                          ]}
-                        >
-                          {st}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
+                        {st}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
 

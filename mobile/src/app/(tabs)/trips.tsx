@@ -29,7 +29,7 @@ export default function TripsScreen() {
   const { state, selectedVehicle } = useFleetStore();
   const { openQuickTrip, openTripDetail } = useModals();
 
-  const [scope, setScope] = useState<'all' | 'selected'>('all');
+  const [vehicleFilter, setVehicleFilter] = useState<string>('all');
   const [driverFilter, setDriverFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
 
@@ -45,7 +45,7 @@ export default function TripsScreen() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return state.trips.filter((t) => {
-      if (scope === 'selected' && selectedVehicle && t.vehicle_id !== selectedVehicle.id) {
+      if (vehicleFilter !== 'all' && t.vehicle_id !== vehicleFilter) {
         return false;
       }
       if (driverFilter !== 'all' && t.driver_id !== driverFilter) {
@@ -61,7 +61,7 @@ export default function TripsScreen() {
         (t.notes?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [state.trips, scope, selectedVehicle, driverFilter, search, vehMap, drvMap]);
+  }, [state.trips, vehicleFilter, driverFilter, search, vehMap, drvMap]);
 
   const totals = useMemo(() => {
     const dist = filtered.reduce((s, t) => s + Math.max(0, t.distance_km), 0);
@@ -167,54 +167,66 @@ export default function TripsScreen() {
           />
         </View>
 
-        <View style={styles.rowBetween}>
-          <View
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6 }}
+        >
+          <Pressable
+            onPress={() => setVehicleFilter('all')}
             style={[
-              styles.segWrap,
-              { backgroundColor: colors.surfaceMuted, borderColor: colors.line },
+              styles.filterChip,
+              {
+                backgroundColor:
+                  vehicleFilter === 'all' ? colors.accent : colors.surface,
+                borderColor:
+                  vehicleFilter === 'all' ? colors.accent : colors.line,
+              },
             ]}
           >
-            <Pressable
-              onPress={() => setScope('all')}
+            <Text
               style={[
-                styles.segBtn,
-                scope === 'all' && { backgroundColor: colors.accent },
+                type.caption,
+                {
+                  fontFamily:
+                    vehicleFilter === 'all' ? fonts.bold : fonts.semibold,
+                  color:
+                    vehicleFilter === 'all' ? colors.onAccent : colors.ink,
+                },
               ]}
             >
-              <Text
+              All Lorries
+            </Text>
+          </Pressable>
+          {state.vehicles.map((v) => {
+            const active = vehicleFilter === v.id;
+            return (
+              <Pressable
+                key={v.id}
+                onPress={() => setVehicleFilter(v.id)}
                 style={[
-                  type.caption,
+                  styles.filterChip,
                   {
-                    color: scope === 'all' ? colors.onAccent : colors.inkMuted,
-                    fontWeight: '700',
+                    backgroundColor: active ? colors.accent : colors.surface,
+                    borderColor: active ? colors.accent : colors.line,
                   },
                 ]}
               >
-                All Lorries
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setScope('selected')}
-              style={[
-                styles.segBtn,
-                scope === 'selected' && { backgroundColor: colors.accent },
-              ]}
-            >
-              <Text
-                style={[
-                  type.caption,
-                  {
-                    color:
-                      scope === 'selected' ? colors.onAccent : colors.inkMuted,
-                    fontWeight: '700',
-                  },
-                ]}
-              >
-                {selectedVehicle?.reg_number ?? 'Current Lorry'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+                <Text
+                  style={[
+                    type.caption,
+                    {
+                      fontFamily: active ? fonts.bold : fonts.semibold,
+                      color: active ? colors.onAccent : colors.ink,
+                    },
+                  ]}
+                >
+                  {v.reg_number}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         <ScrollView
           horizontal

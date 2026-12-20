@@ -55,6 +55,20 @@ export default function MastersScreen() {
   const [editDriverId, setEditDriverId] = useState<string | null>(null);
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('+91 ');
+  const [historySearch, setHistorySearch] = useState('');
+
+  const filteredTireHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return state.tire_history;
+    return state.tire_history.filter((h) => {
+      const veh = state.vehicles.find((v) => v.id === h.vehicle_id);
+      return (
+        h.brand.toLowerCase().includes(q) ||
+        h.tire_type.toLowerCase().includes(q) ||
+        (veh?.reg_number.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [state.tire_history, state.vehicles, historySearch]);
 
   const routeStats = useMemo(
     () => computeRouteStats(state.routes, state.trips),
@@ -287,7 +301,7 @@ export default function MastersScreen() {
               </View>
               <View style={styles.rowBetween}>
                 <Text style={type.caption}>
-                  {rs.tripCount} trips ·{' '}
+                  {rs.tripCount} {rs.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
                   {formatIndianNumber(rs.totalDieselLiters)} L
                 </Text>
                 <Text style={type.number}>
@@ -484,16 +498,34 @@ export default function MastersScreen() {
       {subTab === 'history' && (
         <View style={{ gap: 10 }}>
           <Text style={type.label}>
-            Removed Tyres Archive ({state.tire_history.length})
+            Removed Tyres Archive ({filteredTireHistory.length})
           </Text>
-          {state.tire_history.length === 0 ? (
+          {state.tire_history.length > 0 && (
+            <TextInput
+              value={historySearch}
+              onChangeText={setHistorySearch}
+              placeholder="Search brand, Original/Retreaded, or lorry..."
+              placeholderTextColor={colors.inkFaint}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.line,
+                  color: colors.ink,
+                },
+              ]}
+            />
+          )}
+          {filteredTireHistory.length === 0 ? (
             <Card>
               <Text style={type.bodyMuted}>
-                No removed tyres archived yet.
+                {state.tire_history.length === 0
+                  ? 'No removed tyres archived yet.'
+                  : 'No removed tyres match your search.'}
               </Text>
             </Card>
           ) : (
-            state.tire_history.map((h) => {
+            filteredTireHistory.map((h) => {
               const veh = state.vehicles.find((v) => v.id === h.vehicle_id);
               const pos = state.tire_positions.find(
                 (t) => t.id === h.position_id
@@ -572,13 +604,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  flex1: { flex: 1 },
+  flex1: { flex: 1, minWidth: 0 },
   addBtn: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: radius.md,
   },
   input: {
+    minWidth: 0,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: 12,

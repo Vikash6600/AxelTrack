@@ -481,7 +481,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
                   : '—'}
               </div>
               <div className="text-[10px] mt-0.5" style={{ color: 'var(--ink-faint)' }}>
-                From {tireDurability.origCount} archived tires
+                From {tireDurability.origCount} archived {tireDurability.origCount === 1 ? 'tire' : 'tires'}
               </div>
             </div>
 
@@ -504,7 +504,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
                   : '—'}
               </div>
               <div className="text-[10px] mt-0.5" style={{ color: 'var(--ink-faint)' }}>
-                From {tireDurability.retrCount} archived tires
+                From {tireDurability.retrCount} archived {tireDurability.retrCount === 1 ? 'tire' : 'tires'}
               </div>
             </div>
           </div>
@@ -568,7 +568,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
                       style={{ color: 'var(--ink-muted)' }}
                     >
                       Target {formatMileage(rs.route.target_mileage_kml)} ·{' '}
-                      {rs.tripCount} trips
+                      {rs.tripCount} {rs.tripCount === 1 ? 'trip' : 'trips'}
                     </div>
                   </div>
                   <div className="text-right shrink-0">

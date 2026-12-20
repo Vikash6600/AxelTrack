@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Plus,
-  Settings,
   Truck,
 } from 'lucide-react';
 import { useHomeSections } from '../../store/homeSectionsStore';
@@ -49,6 +48,7 @@ interface HomeScreenProps {
   onOpenManage: (sub: 'tyre' | 'oil', tire?: TirePosition) => void;
   onOpenInsights: () => void;
   onOpenTrips: () => void;
+  onOpenLastTrip?: (trip: Trip) => void;
   onQuickTrip: () => void;
 }
 
@@ -78,6 +78,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenManage,
   onOpenInsights,
   onOpenTrips,
+  onOpenLastTrip,
   onQuickTrip,
 }) => {
   const { sections } = useHomeSections();
@@ -177,16 +178,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ? actionItems
     : actionItems.slice(0, TOP_ACTIONS);
 
+  // 3 uniform Quick Actions matching Fleet Telemetry workflow
   const quickButtons = [
     {
       label: 'Log Trip',
       icon: <Plus className="w-5 h-5" />,
       onClick: onQuickTrip,
-    },
-    {
-      label: 'Manage',
-      icon: <Settings className="w-5 h-5" />,
-      onClick: () => onOpenManage('tyre'),
     },
     {
       label: 'Chassis',
@@ -325,9 +322,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </motion.button>
       )}
 
-      {/* 2. 4 Uniform Quick Actions */}
+      {/* 2. 3 Uniform Quick Actions */}
       {sections.quickActions && (
-        <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
           {quickButtons.map((q) => (
             <button
               key={q.label}
@@ -521,7 +518,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {sections.lastHandover && lastTrip && (
         <button
           type="button"
-          onClick={onOpenTrips}
+          onClick={() =>
+            onOpenLastTrip ? onOpenLastTrip(lastTrip) : onOpenTrips()
+          }
           className="w-full rounded-[20px] p-3.5 liquid-glass flex items-center justify-between text-left cursor-pointer hover:opacity-90"
         >
           <div className="min-w-0">

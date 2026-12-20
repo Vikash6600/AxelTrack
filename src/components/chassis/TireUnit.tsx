@@ -71,8 +71,8 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
   const isOuterDual = tire.sub_position === 'outer';
   const rawLeaderStartX = isLeft ? x - halfW - 3 : x + halfW + 3;
   const clampedOutwardPillX = isLeft
-    ? Math.max(8, x - halfW - 22 - pillWidth)
-    : Math.min(412 - pillWidth, x + halfW + 22);
+    ? Math.max(20, x - halfW - 22 - pillWidth)
+    : Math.min(400 - pillWidth, x + halfW + 22);
   const clampedOutwardEndX = isLeft
     ? clampedOutwardPillX + pillWidth
     : clampedOutwardPillX;
@@ -87,7 +87,7 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
         isLeft ? x - halfW - 14 : x + halfW + 14
       } ${y - 12} L ${clampedOutwardEndX} ${y - 12}`;
   const pillX = isOuterDual
-    ? Math.max(8, Math.min(412 - pillWidth, isLeft ? x - 12 : x - pillWidth + 12))
+    ? Math.max(20, Math.min(400 - pillWidth, isLeft ? x - 12 : x - pillWidth + 12))
     : clampedOutwardPillX;
   const pillY = isOuterDual ? y - halfH - 45 : y - 26;
 

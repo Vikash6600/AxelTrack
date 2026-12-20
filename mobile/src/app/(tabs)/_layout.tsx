@@ -54,8 +54,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="chassis" options={{ title: 'Manage' }} />
       <Tabs.Screen name="trips" options={{ title: 'Trips' }} />
       <Tabs.Screen name="insights" options={{ title: 'Insights' }} />
-      <Tabs.Screen name="masters" options={{ href: null, title: 'Masters' }} />
-      <Tabs.Screen name="settings" options={{ href: null, title: 'Master Settings' }} />
+      <Tabs.Screen name="masters" options={{ title: 'Masters' }} />
+      <Tabs.Screen name="settings" options={{ title: 'Master Settings' }} />
     </Tabs>
   );
 }

@@ -59,7 +59,7 @@ export default function HomeScreen() {
     fleetSummaries,
     selectVehicle,
   } = useFleetStore();
-  const { openQuickTrip, openQuickOil } = useModals();
+  const { openQuickTrip, openQuickOil, openTripDetail } = useModals();
   const { openManagement } = useShell();
 
   const [showAllActions, setShowAllActions] = useState(false);
@@ -173,17 +173,12 @@ export default function HomeScreen() {
     ? actionItems
     : actionItems.slice(0, TOP_ACTIONS);
 
-  // 4 clean uniform quick actions (Log Trip, Manage, Chassis, Insights)
+  // 3 clean uniform quick actions (Log Trip, Chassis, Insights)
   const quickButtons = [
     {
       label: 'Log Trip',
       icon: 'plus' as const,
       onPress: openQuickTrip,
-    },
-    {
-      label: 'Manage',
-      icon: 'cog-outline' as const,
-      onPress: () => openManagement('tyre'),
     },
     {
       label: 'Chassis',
@@ -288,7 +283,7 @@ export default function HomeScreen() {
         </PressableScale>
       )}
 
-      {/* 2. 4 Uniform One-Tap Quick Actions */}
+      {/* 2. 3 Uniform One-Tap Quick Actions */}
       {sections.quickActions && (
         <View style={styles.quickRow}>
           {quickButtons.map((q) => (
@@ -483,7 +478,7 @@ export default function HomeScreen() {
 
       {/* 5. Last Handover Strip */}
       {sections.lastHandover && lastTrip && (
-        <PressableScale onPress={() => router.navigate('/trips')} scaleTo={0.985}>
+        <PressableScale onPress={() => openTripDetail(lastTrip)} scaleTo={0.985}>
           <Card style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
               <Text

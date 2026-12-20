@@ -202,6 +202,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
           </div>
 
           <form
+            noValidate
             onSubmit={handleSubmit}
             className="p-5 space-y-3.5 overflow-y-auto"
           >
@@ -366,7 +367,10 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
                   min={1}
                   step="0.1"
                   value={dieselLiters}
-                  onChange={(e) => setDieselLiters(e.target.value)}
+                  onChange={(e) => {
+                    setDieselLiters(e.target.value);
+                    if (error) setError(null);
+                  }}
                   placeholder="e.g. 920"
                   className="w-full px-3 py-2 text-xs font-mono-tabular border rounded-xl focus:outline-none"
                   style={inputStyle}

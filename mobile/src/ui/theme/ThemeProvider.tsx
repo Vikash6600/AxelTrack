@@ -52,7 +52,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);
-    Appearance.setColorScheme(next === 'system' ? 'unspecified' : next);
+    if (typeof Appearance.setColorScheme === 'function') {
+      Appearance.setColorScheme(next === 'system' ? 'unspecified' : next);
+    }
     AsyncStorage.setItem(THEME_KEY, next).catch(() => {});
     void dispatchMutationRemote('UPDATE_PREFERENCES', { theme_mode: next });
   }, []);

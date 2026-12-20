@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -83,14 +83,14 @@ const StaticChassisLayer = React.memo<{
 
   return (
     <G>
-      {/* Background tap catcher directly inside SVG — avoids outer Pressable lag */}
+      {/* Background tap catcher directly inside SVG on native */}
       <Rect
         x={0}
         y={0}
         width={geom.viewBoxWidth}
         height={geom.viewBoxHeight}
         fill="transparent"
-        onPress={onClearSelection}
+        {...(Platform.OS === 'web' ? {} : { onPress: onClearSelection })}
       />
 
       {/* Blueprint grid */}
@@ -340,16 +340,16 @@ const TireSlotItem = React.memo<{
     const isOuterDual = tire.sub_position === 'outer';
     const pillW = 96;
     const pillX = isOuterDual
-      ? Math.max(8, Math.min(412 - pillW, isLeft ? x - 12 : x - pillW + 12))
+      ? Math.max(30, Math.min(390 - pillW, isLeft ? x - 10 : x - pillW + 10))
       : isLeft
-      ? Math.max(8, x - w / 2 - 20 - pillW)
-      : Math.min(412 - pillW, x + w / 2 + 20);
+      ? Math.max(30, x - w / 2 - 14 - pillW)
+      : Math.min(390 - pillW, x + w / 2 + 14);
     const pillY = isOuterDual ? y - h / 2 - 44 : y - 24;
 
     return (
       <G
         opacity={dimmed ? 0.3 : 1}
-        onPress={() => onSelect(tire)}
+        {...(Platform.OS === 'web' ? {} : { onPress: () => onSelect(tire) })}
       >
         {/* Invisible expanded tap target so fingers tap reliably without lag */}
         <Rect
@@ -566,10 +566,10 @@ const LorryChassisBayComponent: React.FC<LorryChassisBayProps> = ({
     if (!first || !axle) return;
 
     const normY = axle.y / geom.viewBoxHeight - 0.5;
-    const normX = first.side === 'L' ? -0.14 : 0.14;
-    camScale.value = withTiming(1.36, CAM_TIMING);
-    camX.value = withTiming(-normX * 150, CAM_TIMING);
-    camY.value = withTiming(-normY * 220, CAM_TIMING);
+    const normX = first.side === 'L' ? -0.1 : 0.1;
+    camScale.value = withTiming(1.24, CAM_TIMING);
+    camX.value = withTiming(-normX * 105, CAM_TIMING);
+    camY.value = withTiming(-normY * 185, CAM_TIMING);
   }, [cameraFocus, selectedTireIds, tires, geom.axles, geom.viewBoxHeight, camScale, camX, camY]);
 
   const camStyle = useAnimatedStyle(() => ({
@@ -729,7 +729,11 @@ const LorryChassisBayComponent: React.FC<LorryChassisBayProps> = ({
         <Animated.View
           renderToHardwareTextureAndroid={true}
           shouldRasterizeIOS={true}
-          style={[styles.svgWrap, camStyle]}
+          style={[
+            styles.svgWrap,
+            { aspectRatio: geom.viewBoxWidth / geom.viewBoxHeight },
+            camStyle,
+          ]}
         >
           <Svg
             width="100%"
@@ -755,6 +759,15 @@ const LorryChassisBayComponent: React.FC<LorryChassisBayProps> = ({
               inkMuted={colors.inkMuted}
               accent={colors.accent}
               onClearSelection={onClearSelection}
+            />
+
+            <StaticCabinLayer
+              geom={geom}
+              regNumber={vehicle.reg_number}
+              surface={colors.surface}
+              line={colors.line}
+              ink={colors.ink}
+              accent={colors.accent}
             />
 
             {/* Interactive Tires */}
@@ -857,16 +870,95 @@ const LorryChassisBayComponent: React.FC<LorryChassisBayProps> = ({
                 </G>
               );
             })}
-
-            <StaticCabinLayer
-              geom={geom}
-              regNumber={vehicle.reg_number}
-              surface={colors.surface}
-              line={colors.line}
-              ink={colors.ink}
-              accent={colors.accent}
-            />
           </Svg>
+
+          {Platform.OS === 'web' && (
+            <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+              <Pressable
+                onPress={onClearSelection}
+                accessibilityRole="button"
+                accessibilityLabel="Clear tire selection"
+                style={StyleSheet.absoluteFill}
+              />
+              {geom.axles.map((axle) => {
+                const axleTires = tiresByAxle.get(axle.axle_id) ?? [];
+                const targets = !axle.isDual
+                  ? [
+                      {
+                        tire: axleTires.find(
+                          (t) => t.side === 'L' && t.sub_position === 'single'
+                        ),
+                        tx: cx - 72,
+                        tw: 24,
+                        th: 50,
+                      },
+                      {
+                        tire: axleTires.find(
+                          (t) => t.side === 'R' && t.sub_position === 'single'
+                        ),
+                        tx: cx + 72,
+                        tw: 24,
+                        th: 50,
+                      },
+                    ]
+                  : [
+                      {
+                        tire: axleTires.find(
+                          (t) => t.side === 'L' && t.sub_position === 'inner'
+                        ),
+                        tx: cx - 70,
+                        tw: 21,
+                        th: 48,
+                      },
+                      {
+                        tire: axleTires.find(
+                          (t) => t.side === 'L' && t.sub_position === 'outer'
+                        ),
+                        tx: cx - 95,
+                        tw: 21,
+                        th: 48,
+                      },
+                      {
+                        tire: axleTires.find(
+                          (t) => t.side === 'R' && t.sub_position === 'inner'
+                        ),
+                        tx: cx + 70,
+                        tw: 21,
+                        th: 48,
+                      },
+                      {
+                        tire: axleTires.find(
+                          (t) => t.side === 'R' && t.sub_position === 'outer'
+                        ),
+                        tx: cx + 95,
+                        tw: 21,
+                        th: 48,
+                      },
+                    ];
+
+                return targets.map((item) => {
+                  if (!item.tire) return null;
+                  const t = item.tire;
+                  return (
+                    <Pressable
+                      key={`hit-${t.id}`}
+                      onPress={() => handleTireTap(t)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${axle.label} ${t.side === 'L' ? 'Left' : 'Right'} ${t.sub_position}`}
+                      style={{
+                        position: 'absolute',
+                        left: `${((item.tx - item.tw / 2 - 4) / geom.viewBoxWidth) * 100}%`,
+                        top: `${((axle.y - item.th / 2 - 4) / geom.viewBoxHeight) * 100}%`,
+                        width: `${((item.tw + 8) / geom.viewBoxWidth) * 100}%`,
+                        height: `${((item.th + 8) / geom.viewBoxHeight) * 100}%`,
+                        cursor: 'pointer',
+                      }}
+                    />
+                  );
+                });
+              })}
+            </View>
+          )}
         </Animated.View>
 
         {/* Health Legend Bar */}
@@ -944,9 +1036,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   svgWrap: {
-    width: '100%',
     height: '100%',
-    maxWidth: 370,
+    maxWidth: '100%',
+    maxHeight: '100%',
+    position: 'relative',
   },
   legend: {
     position: 'absolute',
