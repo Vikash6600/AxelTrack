@@ -1,7 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -98,7 +100,10 @@ export const TireReplacementModal: React.FC = () => {
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={closeReplaceTire}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
         <View
           style={[
             styles.sheet,
@@ -134,6 +139,7 @@ export const TireReplacementModal: React.FC = () => {
 
           <ScrollView
             style={styles.body}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ gap: space.md, paddingBottom: 24 }}
           >
             <View
@@ -357,7 +363,7 @@ export const TireReplacementModal: React.FC = () => {
             </Pressable>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

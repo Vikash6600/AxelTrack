@@ -1,7 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -64,7 +66,10 @@ export const QuickOilModal: React.FC = () => {
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={closeQuickOil}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
         <View
           style={[
             styles.sheet,
@@ -102,6 +107,7 @@ export const QuickOilModal: React.FC = () => {
           <ScrollView
             style={styles.body}
             contentContainerStyle={{ gap: space.md, paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
           >
             <View style={styles.grid}>
               {vehicleOils.map((svc) => {
@@ -240,7 +246,7 @@ export const QuickOilModal: React.FC = () => {
             </Pressable>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

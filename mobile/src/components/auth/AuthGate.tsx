@@ -1,10 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useState } from 'react';
+import React, { type ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -31,6 +32,7 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   if (status === 'signedIn' || status === 'offlineDemo') {
     return <>{children}</>;
@@ -149,169 +151,181 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[
-        styles.center,
-        {
-          backgroundColor: colors.bg,
-          paddingTop: insets.top + space.lg,
-          paddingBottom: insets.bottom + space.lg,
-          paddingHorizontal: space.lg,
-        },
-      ]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{ flex: 1, backgroundColor: colors.bg }}
     >
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.line },
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        contentContainerStyle={[
+          styles.scrollCenter,
+          {
+            paddingTop: insets.top + space.lg,
+            paddingBottom: insets.bottom + space.lg,
+            paddingHorizontal: space.lg,
+          },
         ]}
       >
-        <View style={styles.brandRow}>
-          <View style={[styles.iconBadge, { backgroundColor: colors.accent }]}>
-            <MaterialCommunityIcons
-              name="truck-outline"
-              size={22}
-              color={colors.onAccent}
-            />
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.line },
+          ]}
+        >
+          <View style={styles.brandRow}>
+            <View style={[styles.iconBadge, { backgroundColor: colors.accent }]}>
+              <MaterialCommunityIcons
+                name="truck-outline"
+                size={22}
+                color={colors.onAccent}
+              />
+            </View>
+            <View>
+              <Text
+                style={{
+                  fontFamily: fonts.bold,
+                  fontSize: 18,
+                  color: colors.ink,
+                }}
+              >
+                AxlePulse Fleet
+              </Text>
+              <Text
+                style={{
+                  fontFamily: fonts.medium,
+                  fontSize: 12,
+                  color: colors.inkMuted,
+                }}
+              >
+                Owner Sign-In · Supabase Cloud
+              </Text>
+            </View>
           </View>
-          <View>
+
+          <Text
+            style={{
+              fontFamily: fonts.bold,
+              fontSize: 11,
+              color: colors.inkMuted,
+              letterSpacing: 0.7,
+              marginTop: space.md,
+              marginBottom: 6,
+            }}
+          >
+            EMAIL ADDRESS
+          </Text>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => passwordInputRef.current?.focus()}
+            placeholder="owner@example.com"
+            placeholderTextColor={colors.inkFaint}
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.line,
+                color: colors.ink,
+              },
+            ]}
+          />
+
+          <Text
+            style={{
+              fontFamily: fonts.bold,
+              fontSize: 11,
+              color: colors.inkMuted,
+              letterSpacing: 0.7,
+              marginTop: space.md,
+              marginBottom: 6,
+            }}
+          >
+            PASSWORD
+          </Text>
+          <TextInput
+            ref={passwordInputRef}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSubmit()}
+            placeholder="••••••••"
+            placeholderTextColor={colors.inkFaint}
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.line,
+                color: colors.ink,
+              },
+            ]}
+          />
+
+          {formError && (
+            <View
+              style={{
+                marginTop: space.sm,
+                padding: space.sm,
+                borderRadius: radius.md,
+                backgroundColor: colors.absentSoft,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: fonts.semibold,
+                  fontSize: 12,
+                  color: colors.absent,
+                }}
+              >
+                {formError}
+              </Text>
+            </View>
+          )}
+
+          <Pressable
+            disabled={submitting}
+            onPress={() => void handleSubmit()}
+            style={[
+              styles.primaryBtn,
+              {
+                marginTop: space.md,
+                backgroundColor: colors.accent,
+                opacity: submitting ? 0.65 : 1,
+              },
+            ]}
+          >
             <Text
               style={{
                 fontFamily: fonts.bold,
-                fontSize: 18,
-                color: colors.ink,
+                fontSize: 14,
+                color: colors.onAccent,
               }}
             >
-              AxlePulse Fleet
+              {submitting ? 'Signing In…' : 'Sign In'}
             </Text>
-            <Text
-              style={{
-                fontFamily: fonts.medium,
-                fontSize: 12,
-                color: colors.inkMuted,
-              }}
-            >
-              Owner Sign-In · Supabase Cloud
-            </Text>
-          </View>
-        </View>
+          </Pressable>
 
-        <Text
-          style={{
-            fontFamily: fonts.bold,
-            fontSize: 11,
-            color: colors.inkMuted,
-            letterSpacing: 0.7,
-            marginTop: space.md,
-            marginBottom: 6,
-          }}
-        >
-          EMAIL ADDRESS
-        </Text>
-        <TextInput
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          placeholder="owner@example.com"
-          placeholderTextColor={colors.inkFaint}
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.surfaceMuted,
-              borderColor: colors.line,
-              color: colors.ink,
-            },
-          ]}
-        />
-
-        <Text
-          style={{
-            fontFamily: fonts.bold,
-            fontSize: 11,
-            color: colors.inkMuted,
-            letterSpacing: 0.7,
-            marginTop: space.md,
-            marginBottom: 6,
-          }}
-        >
-          PASSWORD
-        </Text>
-        <TextInput
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          placeholder="••••••••"
-          placeholderTextColor={colors.inkFaint}
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.surfaceMuted,
-              borderColor: colors.line,
-              color: colors.ink,
-            },
-          ]}
-        />
-
-        {formError && (
-          <View
-            style={{
-              marginTop: space.sm,
-              padding: space.sm,
-              borderRadius: radius.md,
-              backgroundColor: colors.absentSoft,
-            }}
+          <Pressable
+            onPress={enterOfflineDemo}
+            style={{ marginTop: space.md, alignItems: 'center', paddingVertical: 6 }}
           >
             <Text
               style={{
                 fontFamily: fonts.semibold,
                 fontSize: 12,
-                color: colors.absent,
+                color: colors.inkMuted,
               }}
             >
-              {formError}
+              Continue in Offline Demo Mode
             </Text>
-          </View>
-        )}
-
-        <Pressable
-          disabled={submitting}
-          onPress={() => void handleSubmit()}
-          style={[
-            styles.primaryBtn,
-            {
-              marginTop: space.md,
-              backgroundColor: colors.accent,
-              opacity: submitting ? 0.65 : 1,
-            },
-          ]}
-        >
-          <Text
-            style={{
-              fontFamily: fonts.bold,
-              fontSize: 14,
-              color: colors.onAccent,
-            }}
-          >
-            {submitting ? 'Signing In…' : 'Sign In'}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={enterOfflineDemo}
-          style={{ marginTop: space.md, alignItems: 'center', paddingVertical: 6 }}
-        >
-          <Text
-            style={{
-              fontFamily: fonts.semibold,
-              fontSize: 12,
-              color: colors.inkMuted,
-            }}
-          >
-            Continue in Offline Demo Mode
-          </Text>
-        </Pressable>
-      </View>
+          </Pressable>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 };
@@ -319,6 +333,11 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
 const styles = StyleSheet.create({
   center: {
     flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollCenter: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },

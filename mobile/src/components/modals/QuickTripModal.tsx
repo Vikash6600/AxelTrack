@@ -123,7 +123,7 @@ export const QuickTripModal: React.FC = () => {
   return (
     <Modal visible transparent animationType="slide" onRequestClose={closeQuickTrip}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.backdrop}
       >
         <View

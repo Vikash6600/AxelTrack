@@ -1,7 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -85,7 +87,10 @@ export const VehicleConfigModal: React.FC = () => {
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={closeVehicleModal}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
         <View
           style={[
             styles.sheet,
@@ -126,6 +131,7 @@ export const VehicleConfigModal: React.FC = () => {
           <ScrollView
             style={styles.body}
             contentContainerStyle={{ gap: space.md, paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
           >
             <View style={styles.rowGap}>
               <View style={styles.flex1}>
@@ -336,7 +342,7 @@ export const VehicleConfigModal: React.FC = () => {
             </Pressable>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
