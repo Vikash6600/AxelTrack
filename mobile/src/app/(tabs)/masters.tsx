@@ -21,7 +21,7 @@ import {
   getWheelConfigMeta,
 } from '../../utils/axleLayouts';
 import {
-  formatIndianNumber,
+  formatLiters,
   formatKm,
   formatMileage,
   formatShortDate,
@@ -138,7 +138,7 @@ export default function MastersScreen() {
             { id: 'routes', label: 'Routes' },
             { id: 'drivers', label: 'Drivers' },
             { id: 'history', label: 'Tyre History' },
-          ] as Array<{ id: MasterSectionTab; label: string }>
+          ] as { id: MasterSectionTab; label: string }[]
         ).map((t) => {
           const active = subTab === t.id;
           return (
@@ -302,7 +302,7 @@ export default function MastersScreen() {
               <View style={styles.rowBetween}>
                 <Text style={type.caption}>
                   {rs.tripCount} {rs.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
-                  {formatIndianNumber(rs.totalDieselLiters)} L
+                  {formatLiters(rs.totalDieselLiters)}
                 </Text>
                 <Text style={type.number}>
                   {rs.avgMileage > 0 ? formatMileage(rs.avgMileage) : '—'}
@@ -397,7 +397,7 @@ export default function MastersScreen() {
                 </Text>
                 <Text style={type.caption}>
                   {ds.driver.phone} · {ds.tripCount} trips ·{' '}
-                  {formatIndianNumber(ds.totalDieselLiters)} L
+                  {formatLiters(ds.totalDieselLiters)}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>

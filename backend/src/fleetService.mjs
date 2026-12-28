@@ -16,6 +16,7 @@ import {
   validateAddVehicleInput,
   validateDriverInput,
   validateHandoverTripInput,
+  validateTripCorrection,
   validateLogOilServiceInput,
   validateReplaceTiresInput,
   validateRouteInput,
@@ -46,13 +47,15 @@ export class FleetService {
     if (clientMutationId) {
       const existing = this.#db().sync_mutations[clientMutationId];
       if (existing && existing.status === 'applied') {
+        if (existing.action_type !== actionType) throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Mutation ID already used for another action.');
         return { ...existing.response_snapshot, idempotent_replay: true };
       }
     }
 
-    const result = fn();
+    if (!clientMutationId) return fn();
+    return this.storage.transaction(() => {
+      const result = fn();
 
-    if (clientMutationId) {
       const db = this.#db();
       const nextDb = {
         ...db,
@@ -69,9 +72,8 @@ export class FleetService {
         },
       };
       this.storage.commit(nextDb);
-    }
-
-    return result;
+      return result;
+    });
   }
 
   getSnapshot() {
@@ -197,6 +199,7 @@ export class FleetService {
             ? body.id.trim()
             : null;
         const id = requestedId ?? `veh-${slug.slice(-6)}-${crypto.randomUUID().slice(0, 4)}`;
+        if (fleet.vehicles.some(v => v.id === id)) throw new ApiError(409, 'DUPLICATE_ID', 'Vehicle ID already exists.');
         const vehicle = {
           id,
           reg_number: input.reg_number,
@@ -221,7 +224,9 @@ export class FleetService {
           fitted_date: todayIso(),
           target_km: DEFAULT_TIRE_TARGET_KM.Original,
         }));
-        const newOils = buildDefaultOilServices(vehicle);
+        const newOils = buildDefaultOilServices(vehicle).map(service => ({
+          ...service, last_changed_odo: vehicle.current_odometer, last_changed_date: todayIso(),
+        }));
 
         fleet.vehicles.push(vehicle);
         fleet.tire_positions.push(...newTires);
@@ -328,7 +333,8 @@ export class FleetService {
     return structuredClone(this.#db().fleet.routes);
   }
 
-  addRoute(body) {
+  addRoute(body, mutationId = null) {
+    if (mutationId) return this.#runIdempotent(mutationId, 'ADD_ROUTE', body, () => this.addRoute(body));
     const input = validateRouteInput(body);
     const db = this.#db();
     const fleet = this.#cloneFleet();
@@ -343,6 +349,7 @@ export class FleetService {
         ? body.id.trim()
         : null;
     const route = { id: requestedId ?? makeId('rte'), ...input };
+    if (fleet.routes.some(row => row.id === route.id)) throw new ApiError(409, 'DUPLICATE_ID', 'Record ID already exists.');
     fleet.routes.push(route);
     this.storage.commit({ ...db, fleet });
     return { route };
@@ -383,7 +390,8 @@ export class FleetService {
     return structuredClone(this.#db().fleet.drivers);
   }
 
-  addDriver(body) {
+  addDriver(body, mutationId = null) {
+    if (mutationId) return this.#runIdempotent(mutationId, 'ADD_DRIVER', body, () => this.addDriver(body));
     const input = validateDriverInput(body);
     const db = this.#db();
     const fleet = this.#cloneFleet();
@@ -392,6 +400,7 @@ export class FleetService {
         ? body.id.trim()
         : null;
     const driver = { id: requestedId ?? makeId('drv'), ...input };
+    if (fleet.drivers.some(row => row.id === driver.id)) throw new ApiError(409, 'DUPLICATE_ID', 'Record ID already exists.');
     fleet.drivers.push(driver);
     this.storage.commit({ ...db, fleet });
     return { driver };
@@ -446,10 +455,11 @@ export class FleetService {
           }
         } else {
           driver = {
-            id: makeId('drv'),
+            id: /^drv-[a-z0-9-]{1,70}$/i.test(clientMutationId) ? clientMutationId : makeId('drv'),
             name: input.new_driver_name,
             phone: input.new_driver_phone ?? '+91 —',
           };
+          if (fleet.drivers.some(row => row.id === driver.id)) throw new ApiError(409, 'DUPLICATE_ID', 'Driver already exists.');
           fleet.drivers.push(driver);
           newlyCreatedDriver = true;
         }
@@ -464,7 +474,7 @@ export class FleetService {
         const avg_mileage = distance_km / input.diesel_liters;
 
         const trip = {
-          id: makeId('trip'),
+          id: input.trip_id ?? makeId('trip'),
           vehicle_id: input.vehicle_id,
           driver_id: driver.id,
           route_id: matchedRoute?.id,
@@ -478,12 +488,15 @@ export class FleetService {
           notes: input.notes,
         };
 
+        if (fleet.trips.some(row => row.id === trip.id)) {
+          throw new ApiError(409, 'DUPLICATE_ID', 'Trip ID already exists.');
+        }
         fleet.trips = [trip, ...fleet.trips];
 
         const updatedVehicle = {
           ...fleet.vehicles[vIdx],
           current_odometer: Math.max(fleet.vehicles[vIdx].current_odometer, input.end_odo),
-          active_route: input.route,
+          active_route: input.end_odo >= fleet.vehicles[vIdx].current_odometer ? input.route : fleet.vehicles[vIdx].active_route,
         };
         fleet.vehicles[vIdx] = updatedVehicle;
 
@@ -491,6 +504,29 @@ export class FleetService {
         return { trip, vehicle: updatedVehicle, driver, newly_created_driver: newlyCreatedDriver };
       }
     );
+  }
+
+  updateTrip(tripId, body, clientMutationId = null) {
+    const readings = validateTripCorrection(body);
+    return this.#runIdempotent(clientMutationId, 'UPDATE_TRIP', { trip_id: tripId, ...readings }, () => {
+      const db = this.#db();
+      const fleet = this.#cloneFleet();
+      const trip = fleet.trips.find(row => row.id === tripId);
+      if (!trip) throw new ApiError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+      const distance = readings.end_odo - trip.start_odo;
+      if (distance <= 0) throw new ApiError(400, 'INVALID_ODOMETER_RANGE', 'Closing odometer must exceed starting odometer.');
+      const overlaps = fleet.trips.some(row =>
+        row.vehicle_id === trip.vehicle_id && row.id !== trip.id &&
+        row.start_odo >= trip.end_odo && row.start_odo < readings.end_odo
+      );
+      if (overlaps) throw new ApiError(409, 'TRIP_OVERLAP', 'Closing odometer exceeds the start of another trip.');
+      const vehicle = fleet.vehicles.find(row => row.id === trip.vehicle_id);
+      if (!vehicle) throw new ApiError(404, 'VEHICLE_NOT_FOUND', 'Lorry for this trip was not found.');
+      Object.assign(trip, readings, { distance_km: distance, avg_mileage: distance / readings.diesel_liters });
+      vehicle.current_odometer = Math.max(vehicle.current_odometer, readings.end_odo);
+      this.storage.commit({ ...db, fleet });
+      return { trip, vehicle };
+    });
   }
 
   listTires(vehicleId = null) {
@@ -717,51 +753,60 @@ export class FleetService {
       throw new ApiError(400, 'INVALID_BATCH', 'mutations must be an array.');
     }
     const receipts = [];
+    const blockedTripIds = new Set();
     for (const item of mutations) {
       const mutationId = item?.client_mutation_id ?? null;
       const actionType = item?.action_type;
       const payload = item?.payload ?? {};
+      const tripId = (actionType === 'UPDATE_TRIP' || actionType === 'LOG_HANDOVER_TRIP') &&
+        typeof payload.trip_id === 'string' ? payload.trip_id.trim() : null;
       try {
+        if (tripId && blockedTripIds.has(tripId)) {
+          throw new ApiError(409, 'TRIP_SYNC_PENDING', 'An earlier change to this trip must sync first.');
+        }
         let data = null;
         switch (actionType) {
           case 'ADD_VEHICLE':
             data = this.addVehicle(payload, mutationId);
             break;
           case 'UPDATE_VEHICLE':
-            data = this.updateVehicle(payload.vehicleId, payload.patch ?? payload);
+            data = this.#runIdempotent(mutationId, actionType, payload, () => this.updateVehicle(payload.vehicleId, payload.patch ?? payload));
             break;
           case 'ADD_ROUTE':
-            data = this.addRoute(payload);
+            data = this.addRoute(payload, mutationId);
             break;
           case 'UPDATE_ROUTE':
-            data = this.updateRoute(payload.routeId, payload);
+            data = this.#runIdempotent(mutationId, actionType, payload, () => this.updateRoute(payload.routeId, payload));
             break;
           case 'DELETE_ROUTE':
-            data = this.deleteRoute(payload.routeId);
+            data = this.#runIdempotent(mutationId, actionType, payload, () => this.deleteRoute(payload.routeId));
             break;
           case 'ADD_DRIVER':
-            data = this.addDriver(payload);
+            data = this.addDriver(payload, mutationId);
             break;
           case 'UPDATE_DRIVER':
-            data = this.updateDriver(payload.driverId, payload);
+            data = this.#runIdempotent(mutationId, actionType, payload, () => this.updateDriver(payload.driverId, payload));
             break;
           case 'LOG_HANDOVER_TRIP':
             data = this.logHandoverTrip(payload, mutationId);
+            break;
+          case 'UPDATE_TRIP':
+            data = this.updateTrip(payload.trip_id, payload, mutationId);
             break;
           case 'REPLACE_TIRES':
             data = this.replaceTires(payload, mutationId);
             break;
           case 'UPDATE_TIRE_TARGET':
-            data = this.updateTireTarget(payload);
+            data = this.#runIdempotent(mutationId, actionType, payload, () => this.updateTireTarget(payload));
             break;
           case 'LOG_OIL_SERVICE':
             data = this.logOilService(payload, mutationId);
             break;
           case 'UPDATE_OIL_INTERVAL':
-            data = this.updateOilInterval(payload.serviceId, payload);
+            data = this.#runIdempotent(mutationId, actionType, payload, () => this.updateOilInterval(payload.serviceId, payload));
             break;
           case 'UPDATE_PREFERENCES':
-            data = this.updatePreferences(payload);
+            data = this.#runIdempotent(mutationId, actionType, payload, () => this.updatePreferences(payload));
             break;
           default:
             throw new ApiError(400, 'UNKNOWN_ACTION', `Unsupported sync action: ${String(actionType)}`);
@@ -773,6 +818,7 @@ export class FleetService {
           data,
         });
       } catch (err) {
+        if (tripId) blockedTripIds.add(tripId);
         receipts.push({
           client_mutation_id: mutationId,
           action_type: actionType,

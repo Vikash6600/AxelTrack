@@ -1,3 +1,4 @@
+import { isApiConfigured } from '../../api/fleetApi';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect } from 'react';
 import {
@@ -70,11 +71,11 @@ export const PressableScale: React.FC<
       <Pressable
         {...rest}
         onPressIn={(e) => {
-          scale.value = withSpring(scaleTo, { damping: 20, stiffness: 360 });
+          scale.set(withSpring(scaleTo, { damping: 20, stiffness: 360 }));
           onPressIn?.(e);
         }}
         onPressOut={(e) => {
-          scale.value = withSpring(1, { damping: 20, stiffness: 360 });
+          scale.set(withSpring(1, { damping: 20, stiffness: 360 }));
           onPressOut?.(e);
         }}
       >
@@ -245,7 +246,7 @@ export const AppTopBar: React.FC<{
           />
         </Pressable>
 
-        <Pressable
+        {!isApiConfigured() && <Pressable
           onPress={resetDemoData}
           style={[
             styles.iconCircle,
@@ -261,7 +262,7 @@ export const AppTopBar: React.FC<{
             size={15}
             color={colors.inkMuted}
           />
-        </Pressable>
+        </Pressable>}
       </View>
     </View>
   );

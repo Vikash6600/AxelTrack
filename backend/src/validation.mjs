@@ -10,7 +10,9 @@ export class ApiError extends Error {
 }
 
 export function assertIsoDate(value, fieldName) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+  const date = typeof value === 'string' ? value.trim() : '';
+  const parsed = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== date || date.startsWith('0000') || !/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
     throw new ApiError(400, 'INVALID_DATE', `${fieldName} must be an ISO date (YYYY-MM-DD).`);
   }
   return value.trim();
@@ -29,7 +31,7 @@ export function assertNonEmptyString(value, fieldName, maxLen = 180) {
 
 export function assertFiniteNumber(value, fieldName, { min = -Infinity, allowZero = true } = {}) {
   const num = Number(value);
-  if (!Number.isFinite(num)) {
+  if ((typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) || !Number.isFinite(num)) {
     throw new ApiError(400, 'INVALID_NUMBER', `${fieldName} must be a valid finite number.`);
   }
   if (!allowZero && num <= 0) {
@@ -91,6 +93,8 @@ export function validateDriverInput(body) {
 }
 
 export function validateHandoverTripInput(body) {
+  const trip_id = body?.trip_id == null ? undefined : assertNonEmptyString(body.trip_id, 'trip_id', 80);
+  if (trip_id && trip_id.length < 2) throw new ApiError(400, 'INVALID_TRIP_ID', 'Trip ID must be at least two characters.');
   const vehicle_id = assertNonEmptyString(body?.vehicle_id, 'vehicle_id', 80);
   const route = assertNonEmptyString(body?.route, 'Route', 200);
   const start_odo = Math.round(assertFiniteNumber(body?.start_odo, 'Starting odometer', { min: 0 }));
@@ -124,6 +128,7 @@ export function validateHandoverTripInput(body) {
   }
 
   return {
+    trip_id,
     vehicle_id,
     driver_id,
     new_driver_name,
@@ -145,6 +150,16 @@ export function validateHandoverTripInput(body) {
         ? body.notes.trim().slice(0, 500)
         : undefined,
   };
+}
+
+export function validateTripCorrection(body) {
+  const end_odo = assertFiniteNumber(body?.end_odo, 'Closing odometer', { min: 1 });
+  if (!Number.isInteger(end_odo) || end_odo > 2147483647) {
+    throw new ApiError(400, 'INVALID_ODOMETER_RANGE', 'Enter a whole closing odometer reading within range.');
+  }
+  const diesel_liters = Math.round(assertFiniteNumber(body?.diesel_liters, 'Diesel filled (liters)', { min: 0.1 }) * 100) / 100;
+  if (diesel_liters >= 1e8) throw new ApiError(400, 'OUT_OF_RANGE', 'Diesel amount exceeds the supported range.');
+  return { end_odo, diesel_liters };
 }
 
 export function validateReplaceTiresInput(body) {

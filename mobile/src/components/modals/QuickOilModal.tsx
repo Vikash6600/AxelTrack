@@ -1,5 +1,6 @@
+import { validDate } from '../../utils/fleetSync';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -31,34 +32,28 @@ export const QuickOilModal: React.FC = () => {
     ? state.oil_services.filter((o) => o.vehicle_id === selectedVehicle.id)
     : [];
 
-  const [selectedServiceId, setSelectedServiceId] = useState('');
-  const [changedOdo, setChangedOdo] = useState('');
+  const [selectedServiceId, setSelectedServiceId] = useState(() => {
+    const odo = selectedVehicle?.current_odometer ?? 0;
+    return [...vehicleOils].sort((a,b) =>
+      computeOilTelemetry(b, odo).percentUsed - computeOilTelemetry(a, odo).percentUsed
+    )[0]?.id ?? '';
+  });
+  const [changedOdo, setChangedOdo] = useState(String(selectedVehicle?.current_odometer ?? ''));
+  const [error, setError] = useState('');
   const [changedDate, setChangedDate] = useState(todayIsoDate());
   const [brandNote, setBrandNote] = useState('');
 
-  useEffect(() => {
-    if (quickOilOpen && selectedVehicle && vehicleOils.length > 0) {
-      const mostDue = [...vehicleOils].sort(
-        (a, b) =>
-          computeOilTelemetry(b, selectedVehicle.current_odometer).percentUsed -
-          computeOilTelemetry(a, selectedVehicle.current_odometer).percentUsed
-      )[0];
-      setSelectedServiceId(mostDue.id);
-      setChangedOdo(String(selectedVehicle.current_odometer));
-      setChangedDate(todayIsoDate());
-      setBrandNote('');
-    }
-  }, [quickOilOpen, selectedVehicle?.id]);
 
   if (!quickOilOpen || !selectedVehicle) return null;
 
   const handleSave = () => {
-    const odo = Number(changedOdo);
-    if (!selectedServiceId || !Number.isFinite(odo) || odo < 0) return;
+    if (!validDate(changedDate)) return setError('Enter a valid service date (YYYY-MM-DD).');
+    const odo = changedOdo.trim() ? Number(changedOdo) : NaN;
+    if (!selectedServiceId || !Number.isSafeInteger(odo) || odo < 0) return setError('Enter a valid odometer in whole kilometres.');
     logOilService({
       serviceId: selectedServiceId,
       changed_odo: odo,
-      changed_date: changedDate || todayIsoDate(),
+      changed_date: changedDate,
       brand_note: brandNote.trim() || undefined,
     });
     closeQuickOil();
@@ -225,6 +220,7 @@ export const QuickOilModal: React.FC = () => {
               />
             </View>
 
+            {!!error && <Text style={{ color: colors.absent }}>{error}</Text>}
             <Pressable
               onPress={handleSave}
               style={[styles.submitBtn, { backgroundColor: colors.accent }]}

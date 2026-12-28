@@ -6,7 +6,7 @@ const env =
   {};
 
 const rawUrl = env.VITE_SUPABASE_URL?.trim() || '';
-const supabaseUrl = rawUrl
+export const supabaseUrl = rawUrl
   .replace(/\/(rest|auth)\/v1\/?$/, '')
   .replace(/\/+$/, '');
 

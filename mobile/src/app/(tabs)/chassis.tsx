@@ -1,5 +1,6 @@
+import { LogTripButton } from '../../ui/components/ActionButton';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LorryChassisBay } from '../../components/chassis/LorryChassisBay';
@@ -31,9 +32,8 @@ export default function ManagementScreen() {
   } = useFleetStore();
   const focusedTireId = useFocusedTireId();
   const { openReplaceTire, openVehicleModal } = useModals();
-  const { managementSubTab, setManagementSubTab } = useShell();
+  const { managementSubTab, setManagementSubTab, pairMode, setPairMode } = useShell();
 
-  const [pairMode, setPairMode] = useState(true);
   const wheelMeta = selectedVehicle
     ? getWheelConfigMeta(selectedVehicle.wheel_config)
     : null;
@@ -87,7 +87,7 @@ export default function ManagementScreen() {
     []
   );
 
-  const handleSwitchToSingleMode = useCallback(() => setPairMode(false), []);
+  const handleSwitchToSingleMode = useCallback(() => setPairMode(false), [setPairMode]);
 
   const handleOpenReplace = useCallback(() => {
     if (selectedTires.length > 0) {
@@ -158,7 +158,7 @@ export default function ManagementScreen() {
       />
 
       <View style={styles.titleRow}>
-        <Text style={type.display}>Management</Text>
+        <Text style={type.display}>Manage lorry</Text>
         <Pressable
           onPress={() => openVehicleModal('edit')}
           style={[
@@ -227,7 +227,7 @@ export default function ManagementScreen() {
       >
         {(
           [
-            { id: 'tyre', label: 'Tyre Management', icon: 'tire' as const },
+            { id: 'tyre', label: 'Tyres', icon: 'tire' as const },
             { id: 'oil', label: 'Oil & Grease', icon: 'oil' as const },
           ] as const
         ).map((tab) => {
@@ -273,6 +273,7 @@ export default function ManagementScreen() {
           />
 
           <TireInspectorCard
+            key={selectedTires.map(t => t.id).join(',')}
             vehicle={selectedVehicle}
             allVehicleTires={vehicleTires}
             selectedTires={selectedTires}
@@ -292,6 +293,7 @@ export default function ManagementScreen() {
           onUpdateInterval={updateOilInterval}
         />
       )}
+      <LogTripButton />
     </ScrollView>
   );
 }

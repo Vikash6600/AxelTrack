@@ -1,5 +1,6 @@
+import { registrationError } from '../../utils/vehicleRegistration';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -26,46 +27,33 @@ const STATUS_OPTIONS: Vehicle['status'][] = [
 
 export const VehicleConfigModal: React.FC = () => {
   const { colors, type } = useAppTheme();
-  const { selectedVehicle, addVehicle, updateVehicle } = useFleetStore();
+  const { state, selectedVehicle, addVehicle, updateVehicle } = useFleetStore();
   const { vehicleModalMode, closeVehicleModal } = useModals();
 
-  const [regNumber, setRegNumber] = useState('');
-  const [modelName, setModelName] = useState('');
-  const [wheelConfig, setWheelConfig] = useState<WheelConfig>('12');
-  const [odometer, setOdometer] = useState('125000');
-  const [activeRoute, setActiveRoute] = useState('Namakkal → Delhi → Namakkal');
-  const [status, setStatus] = useState<Vehicle['status']>('Service Bay');
+  const initial = vehicleModalMode === 'edit' ? selectedVehicle : undefined;
+  const [regNumber, setRegNumber] = useState(initial?.reg_number ?? '');
+  const [modelName, setModelName] = useState(initial?.model_name ?? '');
+  const [wheelConfig, setWheelConfig] = useState<WheelConfig>(initial?.wheel_config ?? '12');
+  const [odometer, setOdometer] = useState(String(initial?.current_odometer ?? 125000));
+  const [activeRoute, setActiveRoute] = useState(initial?.active_route ?? 'Namakkal → Delhi → Namakkal');
+  const [status, setStatus] = useState<Vehicle['status']>(initial?.status ?? 'Service Bay');
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (vehicleModalMode === 'edit' && selectedVehicle) {
-      setRegNumber(selectedVehicle.reg_number);
-      setModelName(selectedVehicle.model_name ?? '');
-      setWheelConfig(selectedVehicle.wheel_config);
-      setOdometer(String(selectedVehicle.current_odometer));
-      setActiveRoute(selectedVehicle.active_route);
-      setStatus(selectedVehicle.status);
-      setError(null);
-    } else if (vehicleModalMode === 'add') {
-      setRegNumber('');
-      setModelName('');
-      setWheelConfig('12');
-      setOdometer('125000');
-      setActiveRoute('Namakkal → Delhi → Namakkal');
-      setStatus('Service Bay');
-      setError(null);
-    }
-  }, [vehicleModalMode, selectedVehicle]);
 
   if (!vehicleModalMode) return null;
 
   const handleSave = () => {
-    if (!regNumber.trim()) {
-      setError('Registration number is required.');
+    const issue = registrationError(regNumber, state.vehicles, initial?.id);
+    if (issue) {
+      setError(issue);
       return;
     }
-    const odoNum = Number(odometer);
-    if (!Number.isFinite(odoNum) || odoNum < 0) {
+    const odoNum = odometer.trim() ? Number(odometer) : NaN;
+    if (vehicleModalMode === 'edit' && selectedVehicle && odoNum < selectedVehicle.current_odometer) {
+      setError('The odometer cannot be lower than the current reading.');
+      return;
+    }
+    if (!Number.isSafeInteger(odoNum) || odoNum < 0) {
       setError('Enter a valid non-negative odometer.');
       return;
     }

@@ -1,3 +1,4 @@
+import { LogTripButton } from '../../ui/components/ActionButton';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useMemo, useState } from 'react';
 import {
@@ -16,7 +17,7 @@ import { Card } from '../../ui/components/primitives';
 import { useAppTheme } from '../../ui/theme/ThemeProvider';
 import { fonts, radius, space } from '../../ui/theme/theme';
 import {
-  formatIndianNumber,
+  formatLiters,
   formatKm,
   formatMileage,
   formatShortDate,
@@ -26,8 +27,8 @@ import { computeTripBenchmarkStatus } from '../../utils/telemetry';
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const { colors, type } = useAppTheme();
-  const { state, selectedVehicle } = useFleetStore();
-  const { openQuickTrip, openTripDetail } = useModals();
+  const { state } = useFleetStore();
+  const { openTripDetail } = useModals();
 
   const [vehicleFilter, setVehicleFilter] = useState<string>('all');
   const [driverFilter, setDriverFilter] = useState<string>('all');
@@ -89,38 +90,10 @@ export default function TripsScreen() {
         label={`${totals.count} Handovers`}
       />
 
-      <View style={styles.rowBetween}>
-        <View>
-          <Text style={type.display}>Diesel &amp; Trips</Text>
-          <Text style={type.caption}>
-            Full-tank handover ledger (liters &amp; km/L)
-          </Text>
-        </View>
-        <Pressable
-          onPress={openQuickTrip}
-          style={[styles.addBtn, { backgroundColor: colors.accent }]}
-        >
-          <MaterialCommunityIcons
-            name="plus"
-            size={16}
-            color={colors.onAccent}
-          />
-          <Text
-            style={{
-              fontFamily: fonts.bold,
-              fontSize: 12,
-              color: colors.onAccent,
-            }}
-          >
-            Log Trip
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Summary 2x2 */}
+      <Text style={type.display}>Trip register</Text>
       <View style={styles.grid2}>
         <Card style={styles.kpiBox}>
-          <Text style={type.caption}>Trips</Text>
+          <Text style={type.caption}>Completed trips</Text>
           <Text style={[type.title, { marginTop: 2 }]}>{totals.count}</Text>
         </Card>
         <Card style={styles.kpiBox}>
@@ -129,27 +102,8 @@ export default function TripsScreen() {
             {formatKm(totals.dist)}
           </Text>
         </Card>
-        <Card style={styles.kpiBox}>
-          <Text style={type.caption}>Diesel Filled</Text>
-          <Text style={[type.title, { marginTop: 2 }]}>
-            {formatIndianNumber(totals.diesel)} L
-          </Text>
-        </Card>
-        <Card
-          style={[
-            styles.kpiBox,
-            { backgroundColor: colors.presentSoft, borderColor: colors.line },
-          ]}
-        >
-          <Text style={[type.caption, { color: colors.present }]}>
-            Average Mileage
-          </Text>
-          <Text style={[type.title, { color: colors.present, marginTop: 2 }]}>
-            {formatMileage(totals.avg)}
-          </Text>
-        </Card>
       </View>
-
+      <LogTripButton />
       {/* Search & Scope */}
       <Card style={{ gap: 10 }}>
         <View style={styles.searchWrap}>
@@ -321,7 +275,7 @@ export default function TripsScreen() {
                 : colors.surfaceMuted;
 
             return (
-              <Pressable key={trip.id} onPress={() => openTripDetail(trip)}>
+              <Pressable key={trip.id} accessibilityRole="button" accessibilityHint="Opens trip preview" onPress={() => openTripDetail(trip)}>
                 <Card style={{ gap: 8 }}>
                   <View style={styles.rowBetween}>
                     <View
@@ -368,7 +322,7 @@ export default function TripsScreen() {
                     </Text>
                     <Text style={[type.number, { fontSize: 12 }]}>
                       {formatKm(trip.distance_km)} ·{' '}
-                      {formatIndianNumber(trip.diesel_liters)} L
+                      {formatLiters(trip.diesel_liters)}
                     </Text>
                   </View>
                 </Card>
@@ -377,6 +331,28 @@ export default function TripsScreen() {
           })
         )}
       </View>
+      <View style={styles.grid2}>
+        <Card style={styles.kpiBox}>
+          <Text style={type.caption}>Diesel Filled</Text>
+          <Text style={[type.title, { marginTop: 2 }]}>
+            {formatLiters(totals.diesel)}
+          </Text>
+        </Card>
+        <Card
+          style={[
+            styles.kpiBox,
+            { backgroundColor: colors.presentSoft, borderColor: colors.line },
+          ]}
+        >
+          <Text style={[type.caption, { color: colors.present }]}>
+            Average Mileage
+          </Text>
+          <Text style={[type.title, { color: colors.present, marginTop: 2 }]}>
+            {formatMileage(totals.avg)}
+          </Text>
+        </Card>
+      </View>
+
     </ScrollView>
   );
 }
@@ -392,14 +368,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.md,
   },
   grid2: {
     flexDirection: 'row',

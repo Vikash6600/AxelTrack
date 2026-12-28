@@ -123,7 +123,7 @@ export function createBackendServer({
       } else if (method === 'POST' && pathname === '/api/routes') {
         const body = await parseJsonBody(req);
         statusCode = 201;
-        sendJson(res, 201, { ok: true, ...service.addRoute(body) });
+        sendJson(res, 201, { ok: true, ...service.addRoute(body, clientMutationIdFromHeader ?? body?.client_mutation_id) });
       } else if (method === 'PATCH' && pathname.startsWith('/api/routes/')) {
         const id = decodeURIComponent(pathname.slice('/api/routes/'.length));
         const body = await parseJsonBody(req);
@@ -138,7 +138,7 @@ export function createBackendServer({
       } else if (method === 'POST' && pathname === '/api/drivers') {
         const body = await parseJsonBody(req);
         statusCode = 201;
-        sendJson(res, 201, { ok: true, ...service.addDriver(body) });
+        sendJson(res, 201, { ok: true, ...service.addDriver(body, clientMutationIdFromHeader ?? body?.client_mutation_id) });
       } else if (method === 'PATCH' && pathname.startsWith('/api/drivers/')) {
         const id = decodeURIComponent(pathname.slice('/api/drivers/'.length));
         const body = await parseJsonBody(req);
@@ -156,6 +156,11 @@ export function createBackendServer({
         const result = service.logHandoverTrip(body, mutationId);
         statusCode = result.idempotent_replay ? 200 : 201;
         sendJson(res, statusCode, { ok: true, ...result });
+      } else if (method === 'PATCH' && pathname.startsWith('/api/trips/')) {
+        const id = decodeURIComponent(pathname.slice('/api/trips/'.length));
+        const body = await parseJsonBody(req);
+        const mutationId = clientMutationIdFromHeader ?? body?.client_mutation_id ?? null;
+        sendJson(res, 200, { ok: true, ...service.updateTrip(id, body, mutationId) });
       }
       // 8. Tyres & Tyre History
       else if (method === 'GET' && pathname === '/api/tires') {
@@ -239,7 +244,11 @@ export function createBackendServer({
           action: actionLabel,
           platform: req.headers['x-client-platform'] ?? 'unknown',
         };
-        storage.appendRequestLog(entry);
+        try {
+          storage.appendRequestLog(entry);
+        } catch (error) {
+          console.error('Could not persist request log', error);
+        }
         if (!silentLogs) {
           console.log(
             `[API] ${entry.method} ${entry.path} -> ${entry.status} (${entry.duration_ms}ms)`

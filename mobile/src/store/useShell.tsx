@@ -5,6 +5,10 @@ export type ManagementSubTab = 'tyre' | 'oil';
 export type MasterSectionTab = 'lorries' | 'routes' | 'drivers' | 'history';
 
 interface ShellContextValue {
+  homeRequest:number;
+  requestHome:()=>void;
+  pairMode: boolean;
+  setPairMode: (pair: boolean) => void;
   drawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -21,6 +25,9 @@ const ShellContext = createContext<ShellContextValue | null>(null);
 export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const [homeRequest,setHomeRequest]=useState(0);
+  const requestHome=useCallback(()=>setHomeRequest(count=>count+1),[]);
+  const [pairMode, setPairMode] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [managementSubTab, setManagementSubTab] =
     useState<ManagementSubTab>('tyre');
@@ -45,6 +52,10 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <ShellContext.Provider
       value={{
+        requestHome,
+        homeRequest,
+        pairMode,
+        setPairMode,
         drawerOpen,
         openDrawer,
         closeDrawer,

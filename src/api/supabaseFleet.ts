@@ -10,7 +10,7 @@ import type {
   Vehicle,
 } from '../types/fleet';
 import type { BackendPreferences, SyncActionType } from './fleetApi';
-import { isSupabaseConfigured, supabase } from './supabaseClient';
+import { isSupabaseConfigured, supabase, supabaseUrl } from './supabaseClient';
 
 export interface SupabaseOrgContext {
   userId: string;
@@ -26,17 +26,28 @@ export async function fetchOrgMembership(
     return { ok: false, error: 'Supabase is not configured in .env.' };
   }
 
-  const { data: memberRow, error: memberErr } = await supabase
+  const key = JSON.stringify(['axlepulse_membership', supabaseUrl, userId]);
+  const { data: memberRow, error: memberErr, status } = await supabase
     .from('org_members')
     .select('org_id, role')
     .eq('user_id', userId)
+    .order('created_at')
     .limit(1)
     .maybeSingle();
 
+  // Only a transport failure can use the signed-in user's last successful membership.
+  if (memberErr && status === 0) {
+    try {
+      const raw = await localStorage.getItem(key);
+      const cached = raw && JSON.parse(raw);
+      if (cached?.userId === userId && cached.orgId) return { ok: true, membership: cached };
+    } catch { /* Fall through to the authentication error. */ }
+  }
   if (memberErr) {
     return { ok: false, error: memberErr.message };
   }
   if (!memberRow) {
+    try { await localStorage.removeItem(key); } catch { /* No storage available. */ }
     return {
       ok: false,
       error:
@@ -50,15 +61,14 @@ export async function fetchOrgMembership(
     .eq('id', memberRow.org_id)
     .maybeSingle();
 
-  return {
-    ok: true,
-    membership: {
+  const membership: SupabaseOrgContext = {
       userId,
       orgId: String(memberRow.org_id),
       orgName: orgRow?.name || 'AxlePulse Fleet',
       role: memberRow.role as 'owner' | 'manager' | 'driver',
-    },
   };
+  try { await localStorage.setItem(key, JSON.stringify(membership)); } catch { /* Online only. */ }
+  return { ok: true, membership };
 }
 
 export async function fetchSupabaseSnapshot(
@@ -99,7 +109,8 @@ export async function fetchSupabaseSnapshot(
         'id, vehicle_id, driver_id, route_id, route, start_odo, end_odo, distance_km, diesel_liters, avg_mileage, completed_at, notes'
       )
       .eq('org_id', ctx.orgId)
-      .order('completed_at', { ascending: false }),
+      .order('completed_at', { ascending: false })
+      .order('created_at', { ascending: false }),
     supabase
       .from('tire_positions')
       .select(
@@ -308,13 +319,13 @@ export async function executeSupabaseMutation(
     }
 
     case 'ADD_ROUTE': {
-      const { error } = await supabase.from('routes').insert({
+      const { error } = await supabase.from('routes').upsert({
         id: String(payload.id ?? `rte-${Date.now().toString(36)}`),
         org_id: ctx.orgId,
         name: String(payload.name ?? '').trim(),
         approx_distance_km: Math.round(Number(payload.approx_distance_km ?? 1)),
         target_mileage_kml: Number(payload.target_mileage_kml ?? 4),
-      });
+      }, { onConflict: 'id', ignoreDuplicates: true });
       if (error) throw new Error(error.message);
       return;
     }
@@ -345,12 +356,12 @@ export async function executeSupabaseMutation(
     }
 
     case 'ADD_DRIVER': {
-      const { error } = await supabase.from('drivers').insert({
+      const { error } = await supabase.from('drivers').upsert({
         id: String(payload.id ?? `drv-${Date.now().toString(36)}`),
         org_id: ctx.orgId,
         name: String(payload.name ?? '').trim(),
         phone: String(payload.phone ?? '+91 —').trim() || '+91 —',
-      });
+      }, { onConflict: 'id', ignoreDuplicates: true });
       if (error) throw new Error(error.message);
       return;
     }
@@ -369,8 +380,21 @@ export async function executeSupabaseMutation(
       return;
     }
 
+    case 'UPDATE_TRIP': {
+      const { error } = await supabase.rpc('rpc_update_trip', {
+        p_org_id: ctx.orgId,
+        p_client_mutation_id: clientMutationId,
+        p_trip_id: payload.trip_id,
+        p_end_odo: payload.end_odo,
+        p_diesel_liters: payload.diesel_liters,
+      });
+      if (error) throw new Error(error.message);
+      return;
+    }
+
     case 'LOG_HANDOVER_TRIP': {
       const { error } = await supabase.rpc('rpc_log_handover_trip', {
+        p_trip_id: payload.trip_id ?? null,
         p_org_id: ctx.orgId,
         p_client_mutation_id: clientMutationId,
         p_vehicle_id: String(payload.vehicle_id ?? ''),

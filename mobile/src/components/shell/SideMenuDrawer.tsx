@@ -31,8 +31,9 @@ export const SideMenuDrawer: React.FC = () => {
   const pathname = usePathname();
   const { colors } = useAppTheme();
   const { status, isConfigured, email, membership, signOut, exitOfflineDemo } = useAuth();
-  const { selectedSummary } = useFleetStore();
+  const { fleetSummaries } = useFleetStore();
   const {
+    requestHome,
     drawerOpen,
     closeDrawer,
     managementSubTab,
@@ -58,13 +59,14 @@ export const SideMenuDrawer: React.FC = () => {
     opacity: backdrop.value,
   }));
 
-  const go = (route: '/' | '/insights' | '/trips' | '/settings') => {
+  const go = (route: '/' | '/overview' | '/insights' | '/trips' | '/settings') => {
     closeDrawer();
+    if(route==='/')requestHome();
     router.navigate(route);
   };
 
-  const tireAlerts = selectedSummary?.tireAlerts ?? 0;
-  const oilAlerts = selectedSummary?.oilAlerts ?? 0;
+  const tireAlerts = fleetSummaries.reduce((n, item) => n + item.tireAlerts, 0);
+  const oilAlerts = fleetSummaries.reduce((n, item) => n + item.oilAlerts, 0);
 
   return (
     <View
@@ -165,6 +167,12 @@ export const SideMenuDrawer: React.FC = () => {
               label="Home"
               active={pathname === '/' || pathname === '/index'}
               onPress={() => go('/')}
+            />
+            <DrawerItem
+              icon="view-list-outline"
+              label="Detailed overview"
+              active={pathname === '/overview'}
+              onPress={() => go('/overview')}
             />
             <DrawerItem
               icon="chart-line"

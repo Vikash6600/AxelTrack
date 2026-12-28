@@ -66,6 +66,33 @@ describe('Web fleetApi <-> Backend API integration & offline outbox queue', () =
     expect(getPendingOutboxCount()).toBe(0);
   });
 
+  it('replays an offline completion and correction against one trip ID', async () => {
+    const originalFetch = globalThis.fetch;
+    const trip_id = 'trip-offline-correction';
+    try {
+      globalThis.fetch = async () => { throw new Error('offline'); };
+      await dispatchMutationRemote('LOG_HANDOVER_TRIP', {
+        trip_id, vehicle_id: 'veh-tn28-7742', driver_id: 'drv-velu',
+        route: 'Namakkal to Mumbai', start_odo: 184200, end_odo: 186700,
+        diesel_liters: 625, completed_at: '2026-12-10',
+      }, 'offline-create-trip', baseUrl);
+      await dispatchMutationRemote('UPDATE_TRIP', {
+        trip_id, end_odo: 186800, diesel_liters: 520,
+      }, 'offline-edit-trip', baseUrl);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    expect(getPendingOutboxCount(baseUrl)).toBe(2);
+    expect(await flushOutboxRemote(baseUrl)).toEqual({ flushed: 2, remaining: 0 });
+    const snapshot = await fetchSnapshotRemote(baseUrl);
+    const matches = snapshot!.data.trips.filter(t => t.id === trip_id);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({
+      distance_km: 2600, avg_mileage: 5, end_odo: 186800, diesel_liters: 520,
+    });
+    await resetDemoRemote(baseUrl);
+  });
+
   it('queues failed offline mutations and flushes batch when backend returns', async () => {
     // Provide clean mock localStorage for Vitest Node env if window is undefined
     if (typeof globalThis.window === 'undefined') {
@@ -82,14 +109,18 @@ describe('Web fleetApi <-> Backend API integration & offline outbox queue', () =
       });
     }
 
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error('offline'); };
     const offlineOk = await dispatchMutationRemote(
       'ADD_DRIVER',
       { id: 'drv-offline-1', name: 'Offline Queue Driver', phone: '+91 90000 11111' },
       'vitest-offline-drv-1',
-      'http://127.0.0.1:1'
+      baseUrl
     );
+    globalThis.fetch = originalFetch;
     expect(offlineOk).toBe(false);
-    expect(getPendingOutboxCount()).toBe(1);
+    expect(getPendingOutboxCount(baseUrl)).toBe(1);
+    expect(getPendingOutboxCount('http://another-server')).toBe(0);
 
     const flushRes = await flushOutboxRemote(baseUrl);
     expect(flushRes.flushed).toBe(1);

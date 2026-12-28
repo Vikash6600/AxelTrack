@@ -1,5 +1,6 @@
+import { createQueue, sendInTripOrder } from '../../mobile/src/utils/fleetSync';
 import type { FleetState } from '../types/fleet';
-import { isSupabaseConfigured } from './supabaseClient';
+import { isSupabaseConfigured, supabaseUrl } from './supabaseClient';
 import {
   executeSupabaseMutation,
   fetchSupabaseSnapshot,
@@ -26,6 +27,7 @@ export type SyncActionType =
   | 'ADD_DRIVER'
   | 'UPDATE_DRIVER'
   | 'LOG_HANDOVER_TRIP'
+  | 'UPDATE_TRIP'
   | 'REPLACE_TIRES'
   | 'UPDATE_TIRE_TARGET'
   | 'LOG_OIL_SERVICE'
@@ -96,37 +98,13 @@ export function setApiBaseUrl(url: string): void {
   } catch {
     // Ignore storage error
   }
+  for (const listener of backendListeners) listener();
 }
 
 export function isApiConfigured(overrideBaseUrl?: string): boolean {
   if (overrideBaseUrl?.trim()) return true;
   if (isSupabaseConfigured && activeSupabaseCtx) return true;
   return Boolean(getApiBaseUrl().trim());
-}
-
-function loadOutbox(): QueuedMutation[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(OUTBOX_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveOutbox(items: QueuedMutation[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // Ignore storage quota error
-  }
-}
-
-export function getPendingOutboxCount(): number {
-  return loadOutbox().length;
 }
 
 async function requestJson<T>(
@@ -164,184 +142,63 @@ export async function fetchSnapshotRemote(overrideBaseUrl?: string): Promise<{
   );
 }
 
-export async function dispatchMutationRemote(
-  action_type: SyncActionType,
-  payload: Record<string, unknown>,
-  client_mutation_id = createMutationId(),
-  overrideBaseUrl?: string
-): Promise<boolean> {
-  const useSupabase = !overrideBaseUrl && isSupabaseConfigured && activeSupabaseCtx;
-  const baseUrl = (overrideBaseUrl ?? getApiBaseUrl()).trim();
-  if (!useSupabase && !baseUrl) return false;
+const memory = new Map<string, string>();
+const storage = () => typeof window === 'undefined' ? {
+  getItem: (key: string) => memory.get(key) ?? null,
+  setItem: (key: string, value: string) => memory.set(key, value),
+} : window.localStorage;
 
-  const entry: QueuedMutation = {
-    client_mutation_id,
-    action_type,
-    payload,
-    queued_at: new Date().toISOString(),
-  };
-
-  try {
-    if (useSupabase && activeSupabaseCtx) {
-      await executeSupabaseMutation(
-        activeSupabaseCtx,
-        entry.action_type,
-        entry.payload,
-        entry.client_mutation_id
-      );
-    } else {
-      await executeSingleRemote(baseUrl, entry);
-    }
-    await flushOutboxRemote(overrideBaseUrl);
-    return true;
-  } catch {
-    const outbox = loadOutbox();
-    saveOutbox([...outbox, entry]);
-    return false;
-  }
+export function getPendingOutboxCount(override?: string): number {
+  return JSON.parse(storage().getItem(queueKey(target(override).scope)) ?? '[]').length;
+}
+function target(override?: string) {
+  const ctx = !override && isSupabaseConfigured ? activeSupabaseCtx : null;
+  const url = (override ?? getApiBaseUrl()).trim().replace(/\/+$/, '');
+  const scope = ctx ? JSON.stringify([supabaseUrl, ctx.orgId, ctx.userId]) : url ? 'api:' + url : 'demo';
+  return { ctx, url, scope };
 }
 
-async function executeSingleRemote(baseUrl: string, item: QueuedMutation): Promise<void> {
-  const headers = { 'Idempotency-Key': item.client_mutation_id };
-  const p = item.payload;
-  switch (item.action_type) {
-    case 'ADD_VEHICLE':
-      await requestJson(baseUrl, '/api/vehicles', { method: 'POST', headers, body: JSON.stringify(p) });
-      return;
-    case 'UPDATE_VEHICLE':
-      await requestJson(
-        baseUrl,
-        `/api/vehicles/${encodeURIComponent(String(p.vehicleId))}`,
-        { method: 'PATCH', headers, body: JSON.stringify(p.patch ?? p) }
-      );
-      return;
-    case 'ADD_ROUTE':
-      await requestJson(baseUrl, '/api/routes', { method: 'POST', headers, body: JSON.stringify(p) });
-      return;
-    case 'UPDATE_ROUTE':
-      await requestJson(
-        baseUrl,
-        `/api/routes/${encodeURIComponent(String(p.routeId))}`,
-        { method: 'PATCH', headers, body: JSON.stringify(p) }
-      );
-      return;
-    case 'DELETE_ROUTE':
-      await requestJson(
-        baseUrl,
-        `/api/routes/${encodeURIComponent(String(p.routeId))}`,
-        { method: 'DELETE', headers }
-      );
-      return;
-    case 'ADD_DRIVER':
-      await requestJson(baseUrl, '/api/drivers', { method: 'POST', headers, body: JSON.stringify(p) });
-      return;
-    case 'UPDATE_DRIVER':
-      await requestJson(
-        baseUrl,
-        `/api/drivers/${encodeURIComponent(String(p.driverId))}`,
-        { method: 'PATCH', headers, body: JSON.stringify(p) }
-      );
-      return;
-    case 'LOG_HANDOVER_TRIP':
-      await requestJson(baseUrl, '/api/trips/handover', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(p),
-      });
-      return;
-    case 'REPLACE_TIRES':
-      await requestJson(baseUrl, '/api/tires/replace', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(p),
-      });
-      return;
-    case 'UPDATE_TIRE_TARGET':
-      await requestJson(baseUrl, '/api/tires/target', {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify(p),
-      });
-      return;
-    case 'LOG_OIL_SERVICE':
-      await requestJson(baseUrl, '/api/oils/service', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(p),
-      });
-      return;
-    case 'UPDATE_OIL_INTERVAL':
-      await requestJson(
-        baseUrl,
-        `/api/oils/${encodeURIComponent(String(p.serviceId))}/interval`,
-        { method: 'PATCH', headers, body: JSON.stringify({ interval_km: p.interval_km }) }
-      );
-      return;
-    case 'UPDATE_PREFERENCES':
-      await requestJson(baseUrl, '/api/preferences', {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify(p),
-      });
-      return;
-  }
-}
+export const fleetScope = () => target().scope;
+const queueKey = (scope: string) => OUTBOX_STORAGE_KEY + ':' + scope;
 
-export async function flushOutboxRemote(overrideBaseUrl?: string): Promise<{
-  flushed: number;
-  remaining: number;
-}> {
-  const useSupabase = !overrideBaseUrl && isSupabaseConfigured && activeSupabaseCtx;
-  const baseUrl = (overrideBaseUrl ?? getApiBaseUrl()).trim();
-  const queue = loadOutbox();
-  if ((!useSupabase && !baseUrl) || queue.length === 0) {
-    return { flushed: 0, remaining: queue.length };
-  }
-
-  if (useSupabase && activeSupabaseCtx) {
-    const succeeded = new Set<string>();
-    for (const item of queue) {
-      try {
-        await executeSupabaseMutation(
-          activeSupabaseCtx,
-          item.action_type,
-          item.payload,
-          item.client_mutation_id
-        );
-        succeeded.add(item.client_mutation_id);
-      } catch {
-        break;
-      }
+export const sync = createQueue<QueuedMutation>({
+  current: fleetScope,
+  read: async scope => storage().getItem(queueKey(scope)),
+  write: async (scope, data) => { storage().setItem(queueKey(scope), data); },
+  async send({ctx, url, scope}, items) {
+    if (!ctx) {
+      const result = await requestJson<{ receipts: {ok: boolean; client_mutation_id: string}[] }>(
+        url, '/api/sync/batch', {method: 'POST', body: JSON.stringify({ mutations: items })}
+      );
+      return result.receipts.filter(r => r.ok).map(r => r.client_mutation_id);
     }
-    const remaining = queue.filter((q) => !succeeded.has(q.client_mutation_id));
-    saveOutbox(remaining);
-    return { flushed: succeeded.size, remaining: remaining.length };
-  }
-
-  try {
-    const res = await requestJson<{
-      receipts: Array<{ client_mutation_id: string; ok: boolean }>;
-    }>(baseUrl, '/api/sync/batch', {
-      method: 'POST',
-      body: JSON.stringify({ mutations: queue }),
-    });
-    const succeededIds = new Set(
-      (res.receipts ?? []).filter((r) => r.ok).map((r) => r.client_mutation_id)
+    return sendInTripOrder(items, () => fleetScope() === scope, item =>
+      executeSupabaseMutation(ctx, item.action_type, item.payload, item.client_mutation_id)
     );
-    const remaining = queue.filter((q) => !succeededIds.has(q.client_mutation_id));
-    saveOutbox(remaining);
-    return { flushed: succeededIds.size, remaining: remaining.length };
-  } catch {
-    return { flushed: 0, remaining: queue.length };
-  }
+  },
+});
+
+export async function dispatchMutationRemote(
+  action_type: SyncActionType, payload: Record<string, unknown>,
+  client_mutation_id = createMutationId(), override?: string
+) {
+  const destination = target(override);
+  if (!destination.ctx && !destination.url) return false;
+  return sync.enqueue(destination, {
+    action_type, payload, client_mutation_id, queued_at: new Date().toISOString(),
+  });
 }
 
-export async function resetDemoRemote(overrideBaseUrl?: string): Promise<boolean> {
-  const baseUrl = (overrideBaseUrl ?? getApiBaseUrl()).trim();
-  if (!baseUrl) return false;
+export async function flushOutboxRemote(override?: string) {
+  return sync.flush(target(override));
+}
+
+export async function resetDemoRemote(override?: string) {
+  const {ctx, url, scope} = target(override);
+  if (ctx || !url) return false;
   try {
-    await requestJson(baseUrl, '/api/reset-demo', { method: 'POST' });
-    saveOutbox([]);
+    await requestJson(url, '/api/reset-demo', { method: 'POST' });
+    storage().setItem(queueKey(scope), '[]');
     return true;
   } catch {
     return false;

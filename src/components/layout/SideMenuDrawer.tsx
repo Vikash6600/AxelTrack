@@ -19,7 +19,7 @@ import {
 import { useAuth } from '../../store/useAuth';
 
 export type WebRouteTarget =
-  | { kind: 'tab'; tab: 'home' | 'manage' | 'trips_diesel' | 'insights'; manageSub?: 'tyre' | 'oil' }
+  | { kind: 'tab'; tab: 'overview' | 'home' | 'manage' | 'trips_diesel' | 'insights'; manageSub?: 'tyre' | 'oil' }
   | { kind: 'master'; section: 'lorries' | 'routes' | 'drivers' | 'history' }
   | { kind: 'settings' };
 
@@ -113,6 +113,12 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                   icon={<LayoutGrid className="w-4 h-4" />}
                   label="Home"
                   onClick={() => go({ kind: 'tab', tab: 'home' })}
+                />
+                <MenuBtn
+                  active={activeKey === 'overview'}
+                  icon={<LayoutGrid className="w-4 h-4" />}
+                  label="Detailed overview"
+                  onClick={() => go({ kind: 'tab', tab: 'overview' })}
                 />
                 <MenuBtn
                   active={activeKey === 'insights'}

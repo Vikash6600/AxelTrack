@@ -216,6 +216,7 @@ describe('AxlePulse Backend API — Full Screen, Action & Contract Suite', () =>
 
     // Valid handover trip with inline new driver + Idempotency-Key
     const tripPayload = {
+      trip_id: 'trip-client-handover',
       vehicle_id: 'veh-tn28-4521',
       new_driver_name: 'K. Palanisamy',
       new_driver_phone: '+91 97890 11223',
@@ -234,6 +235,7 @@ describe('AxlePulse Backend API — Full Screen, Action & Contract Suite', () =>
       body: JSON.stringify(tripPayload),
     });
     assert.equal(tripRes.status, 201);
+    assert.equal(tripRes.body.trip.id, tripPayload.trip_id);
     assert.equal(tripRes.body.newly_created_driver, true);
     assert.equal(tripRes.body.trip.distance_km, 4200);
     assert.equal(tripRes.body.trip.avg_mileage, 4);
@@ -255,6 +257,14 @@ describe('AxlePulse Backend API — Full Screen, Action & Contract Suite', () =>
     assert.equal(replayRes.status, 200);
     assert.equal(replayRes.body.idempotent_replay, true);
     assert.equal(replayRes.body.trip.id, tripRes.body.trip.id);
+
+    const tripPath = '/api/trips/' + tripPayload.trip_id;
+    const edit = { method: 'PATCH', headers: { 'Idempotency-Key': 'correct-diesel' },
+      body: JSON.stringify({ end_odo: 252800, diesel_liters: 1000 }) };
+    const corrected = await apiFetch(baseUrl, tripPath, edit);
+    assert.equal(corrected.status, 200);
+    assert.deepEqual(corrected.body.trip, { ...tripRes.body.trip, diesel_liters: 1000, avg_mileage: 4.2 });
+    assert.equal((await apiFetch(baseUrl, tripPath, edit)).body.idempotent_replay, true);
   });
 
   it('5. Manage → Tyre Management (Pair Replace, Archive History, Target Lifespan Update)', async () => {
@@ -415,5 +425,138 @@ describe('AxlePulse Backend API — Full Screen, Action & Contract Suite', () =>
     assert.equal(resetRes.status, 200);
     assert.equal(resetRes.body.data.vehicles.length, 4);
     assert.equal(resetRes.body.preferences.theme_mode, 'light');
+  });
+});
+
+import { FleetStorage } from '../src/storage.mjs';
+import { FleetService } from '../src/fleetService.mjs';
+import { assertIsoDate, validateHandoverTripInput } from '../src/validation.mjs';
+
+describe('Fleet integrity regressions', () => {
+  const trip = {vehicle_id:'veh-tn28-4521', new_driver_name:'Test', route:'Trip test',
+    start_odo:248600, end_odo:251100, diesel_liters:625, completed_at:'2026-12-24'};
+
+  it('rejects impossible dates, blanks and null readings but permits zero', () => {
+    for (const value of ['2026-02-29','2026-02-31','2026-13-01','']) {
+      assert.throws(() => assertIsoDate(value, 'date'), {code:'INVALID_DATE'});
+    }
+    assert.equal(assertIsoDate('2024-02-29','date'),'2024-02-29');
+    for (const start_odo of ['', ' ', null, false]) {
+      assert.throws(() => validateHandoverTripInput({...trip,start_odo}), {code:'INVALID_NUMBER'});
+    }
+    assert.equal(validateHandoverTripInput({...trip,start_odo:0}).start_odo,0);
+  });
+
+  it('preserves malformed and incomplete databases byte for byte', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axlepulse-invalid-'));
+    const file = path.join(dir, 'db.json');
+    try {
+      for (const raw of ['{', '{"fleet":{"vehicles":[]}}']) {
+        fs.writeFileSync(file, raw);
+        assert.throws(() => new FleetStorage(file));
+        assert.equal(fs.readFileSync(file,'utf8'), raw);
+      }
+    } finally { fs.unlinkSync(file); fs.rmdirSync(dir); }
+  });
+
+  it('replays master additions once even after a restart', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(),'axlepulse-replay-'));
+    const file = path.join(dir, 'db.json');
+    const batch = [
+      {action_type:'ADD_DRIVER',client_mutation_id:'one',payload:{id:'drv-test',name:'Test'}},
+      {action_type:'ADD_ROUTE',client_mutation_id:'two',payload:{id:'rte-test',name:'Test',approx_distance_km:100,target_mileage_kml:4}},
+    ];
+    try {
+      for (let i=0; i<2; i++) {
+        const api = new FleetService(new FleetStorage(file));
+        const {receipts} = api.applyBatchSync(batch);
+        assert.ok(receipts.every(r => r.ok));
+        assert.equal(api.listDrivers().filter(d=>d.id==='drv-test').length,1);
+        assert.equal(api.listRoutes().filter(d=>d.id==='rte-test').length,1);
+      }
+    } finally { fs.unlinkSync(file); fs.rmdirSync(dir); }
+  });
+
+  it('keeps the inline driver ID for subsequent trips and protects the latest route', () => {
+    const api = new FleetService(new FleetStorage());
+    const first = api.logHandoverTrip(trip, 'drv-inline');
+    assert.equal(first.driver.id, 'drv-inline');
+    assert.equal(first.trip.avg_mileage, 4);
+    const backdated = api.logHandoverTrip({...trip, driver_id:'drv-inline',new_driver_name:undefined,
+      route:'Old route', start_odo:100, end_odo:500,completed_at:'2025-01-01'}, 'older');
+    assert.equal(backdated.vehicle.active_route, trip.route);
+    assert.equal(backdated.vehicle.current_odometer, trip.end_odo);
+  });
+
+  it('starts all new service counters at the onboarding reading', () => {
+    const api = new FleetService(new FleetStorage());
+    const {oil_services} = api.addVehicle({reg_number:'TN TEST 1234',wheel_config:'12',current_odometer:150000});
+    assert.equal(oil_services.length,4);
+    assert.ok(oil_services.every(service => service.last_changed_odo === 150000));
+  });
+
+  it('replays an offline handover and correction without duplicate trips or inflated totals', () => {
+    const api = new FleetService(new FleetStorage());
+    const before = api.getInsightsSummary();
+    const mutations = [
+      { action_type: 'LOG_HANDOVER_TRIP', client_mutation_id: 'create-1', payload: { ...trip, trip_id: 'trip-offline' } },
+      { action_type: 'UPDATE_TRIP', client_mutation_id: 'edit-1', payload: { trip_id: 'trip-offline', end_odo: 251600, diesel_liters: 600 } },
+    ];
+    for (let i = 0; i < 2; i++) {
+      const { receipts } = api.applyBatchSync(mutations);
+      assert.ok(receipts.every(r => r.ok));
+      const { trip: edited, vehicle } = receipts[1].data;
+      assert.equal(edited.id, 'trip-offline');
+      assert.equal(edited.avg_mileage, 5);
+      assert.equal(vehicle.current_odometer, 251600);
+      const after = api.getInsightsSummary();
+      assert.equal(after.trip_count, before.trip_count + 1);
+      assert.equal(after.total_diesel_liters, before.total_diesel_liters + 600);
+      assert.equal(after.total_km_logged, before.total_km_logged + 3000);
+    }
+    assert.throws(() => api.logHandoverTrip(mutations[0].payload), { code: 'DUPLICATE_ID' });
+  });
+
+  it('preserves other trips and the latest vehicle reading when correcting historical records', () => {
+    const api = new FleetService(new FleetStorage());
+    const before = api.getSnapshot().data;
+    const historical = before.trips.find(t => t.id === 'trip-102');
+    const update = (end_odo, diesel_liters) => api.updateTrip(historical.id, { end_odo, diesel_liters });
+    assert.throws(() => update(historical.end_odo + 1, 500), { code: 'TRIP_OVERLAP' });
+    assert.throws(() => update(historical.start_odo, 500), { code: 'INVALID_ODOMETER_RANGE' });
+    assert.throws(() => update(historical.end_odo - 0.5, 500), { code: 'INVALID_ODOMETER_RANGE' });
+    assert.throws(() => update(historical.end_odo, 0), { code: 'OUT_OF_RANGE' });
+    assert.throws(() => api.updateTrip('missing', { end_odo: 1000, diesel_liters: 500 }), { code: 'TRIP_NOT_FOUND' });
+    assert.deepEqual(api.getSnapshot().data, before);
+    const { trip: saved, vehicle } = update(historical.end_odo - 40, 500);
+    assert.equal(saved.distance_km, historical.distance_km - 40);
+    assert.equal(saved.avg_mileage, saved.distance_km / 500);
+    assert.deepEqual(vehicle, before.vehicles.find(v => v.id === historical.vehicle_id));
+    assert.deepEqual(api.listTrips().filter(t => t.id !== saved.id), before.trips.filter(t => t.id !== saved.id));
+  });
+
+  it('keeps dependent trip changes in order after a failed create or edit', () => {
+    const api = new FleetService(new FleetStorage());
+    const trip_id = 'trip-order';
+    const pending = [
+      { action_type: 'LOG_HANDOVER_TRIP', client_mutation_id: 'log-1',
+        payload: { ...trip, trip_id, driver_id: 'drv-onboarding' } },
+      { action_type: 'UPDATE_TRIP', client_mutation_id: 'edit-first',
+        payload: { trip_id, end_odo: trip.start_odo, diesel_liters: 650 } },
+      { action_type: 'UPDATE_TRIP', client_mutation_id: 'edit-final',
+        payload: { trip_id, end_odo: trip.end_odo, diesel_liters: 675 } },
+    ];
+    const driver = { action_type: 'ADD_DRIVER', client_mutation_id: 'add-driver',
+      payload: { id: 'drv-onboarding', name: 'New driver' } };
+    const independent = { action_type: 'UPDATE_TRIP', client_mutation_id: 'edit-other',
+      payload: { trip_id: 'trip-101', end_odo: 248600, diesel_liters: 1250 } };
+    const codes = mutations => api.applyBatchSync(mutations).receipts.map(r => r.error?.code ?? 'ok');
+    assert.deepEqual(codes([...pending, driver, independent]),
+      ['DRIVER_NOT_FOUND', 'TRIP_SYNC_PENDING', 'TRIP_SYNC_PENDING', 'ok', 'ok']);
+    assert.deepEqual(codes(pending), ['ok', 'INVALID_ODOMETER_RANGE', 'TRIP_SYNC_PENDING']);
+    assert.equal(api.listTrips().find(t => t.id === trip_id).diesel_liters, trip.diesel_liters);
+    pending[1].payload.end_odo = trip.end_odo;
+    assert.deepEqual(codes(pending), ['ok', 'ok', 'ok']);
+    assert.equal(api.listTrips().find(t => t.id === trip_id).diesel_liters, 675);
   });
 });

@@ -1,5 +1,6 @@
+import { validDate } from '../../utils/fleetSync';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -35,21 +36,11 @@ export const TireReplacementModal: React.FC = () => {
 
   const [tireType, setTireType] = useState<TireType>('Original');
   const [brand, setBrand] = useState('MRF Muscle Lug 295/90R20');
-  const [fittedOdo, setFittedOdo] = useState('');
+  const [fittedOdo, setFittedOdo] = useState(String(selectedVehicle?.current_odometer ?? ''));
   const [fittedDate, setFittedDate] = useState(todayIsoDate());
   const [targetKm, setTargetKm] = useState(String(DEFAULT_TIRE_TARGET_KM.Original));
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (replaceState && selectedVehicle) {
-      setTireType('Original');
-      setBrand('MRF Muscle Lug 295/90R20');
-      setFittedOdo(String(selectedVehicle.current_odometer));
-      setFittedDate(todayIsoDate());
-      setTargetKm(String(DEFAULT_TIRE_TARGET_KM.Original));
-      setError(null);
-    }
-  }, [replaceState, selectedVehicle?.current_odometer]);
 
   if (!replaceState || !selectedVehicle || replaceState.tires.length === 0) return null;
 
@@ -71,9 +62,10 @@ export const TireReplacementModal: React.FC = () => {
   };
 
   const handleConfirm = () => {
-    const odoNum = Number(fittedOdo);
+    if (!validDate(fittedDate)) return setError('Enter a valid replacement date (YYYY-MM-DD).');
+    const odoNum = fittedOdo.trim() ? Number(fittedOdo) : NaN;
     const targetNum = Number(targetKm);
-    if (!Number.isFinite(odoNum) || odoNum < 0) {
+    if (!Number.isSafeInteger(odoNum) || odoNum < 0) {
       setError('Enter a valid odometer reading.');
       return;
     }
@@ -92,7 +84,7 @@ export const TireReplacementModal: React.FC = () => {
       tire_type: tireType,
       brand: brand.trim(),
       fitted_odo: odoNum,
-      fitted_date: fittedDate || todayIsoDate(),
+      fitted_date: fittedDate,
       target_km: targetNum,
     });
     closeReplaceTire();

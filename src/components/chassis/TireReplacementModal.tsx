@@ -1,3 +1,4 @@
+import { validDate } from '../../../mobile/src/utils/fleetSync';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, CheckCircle2, Disc, X } from 'lucide-react';
@@ -70,10 +71,11 @@ export const TireReplacementModal: React.FC<TireReplacementModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const odoNum = Number(fittedOdo);
+    if (!validDate(fittedDate)) return setError('Enter a valid replacement date (YYYY-MM-DD).');
+    const odoNum = fittedOdo.trim() ? Number(fittedOdo) : NaN;
     const targetNum = Number(targetKm);
 
-    if (!Number.isFinite(odoNum) || odoNum < 0) {
+    if (!Number.isSafeInteger(odoNum) || odoNum < 0) {
       setError('Enter a valid non-negative odometer reading.');
       return;
     }
@@ -90,7 +92,7 @@ export const TireReplacementModal: React.FC<TireReplacementModalProps> = ({
       tire_type: tireType,
       brand: brand.trim(),
       fitted_odo: odoNum,
-      fitted_date: fittedDate || todayIsoDate(),
+      fitted_date: fittedDate,
       target_km: targetNum,
     });
   };

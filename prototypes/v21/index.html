@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AxlePulse · Version 21</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;background-color:light-dark(#edf3f6,#09141d);background-image:radial-gradient(light-dark(#c2d1d9,#203644) .8px,transparent 1px);background-size:18px 18px}
+#apx-design{padding:10px 5px}
+</style></head><body>
+<!-- Embedded Lucide icons. See LUCIDE-LICENSE.txt -->
+<script>
+const icons={"arrow-left":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-left\" aria-hidden=\"true\"><path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path></svg>","arrow-up-right":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-right\" aria-hidden=\"true\"><path d=\"M7 7h10v10\"></path><path d=\"M7 17 17 7\"></path></svg>","bell":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-bell\" aria-hidden=\"true\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"></path><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"></path></svg>","chart-no-axes-combined":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chart-no-axes-combined\" aria-hidden=\"true\"><path d=\"M12 16v5\"></path><path d=\"M16 14.639V21\"></path><path d=\"M20 10.656V21\"></path><path d=\"m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15\"></path><path d=\"M4 18.463V21\"></path><path d=\"M8 14.656V21\"></path></svg>","chevron-right":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"></path></svg>","disc-3":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-disc-3\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M6 12c0-1.7.7-3.2 1.8-4.2\"></path><circle cx=\"12\" cy=\"12\" r=\"2\"></circle><path d=\"M18 12c0 1.7-.7 3.2-1.8 4.2\"></path></svg>","droplet":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-droplet\" aria-hidden=\"true\"><path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7\"></path></svg>","house":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-house lucide-home\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path></svg>","plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-plus\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path></svg>","route":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-route\" aria-hidden=\"true\"><path d=\"M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15\"></path><circle cx=\"18\" cy=\"19\" r=\"3\"></circle><circle cx=\"6\" cy=\"5\" r=\"3\"></circle></svg>","scan-line":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-scan-line\" aria-hidden=\"true\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"></path><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"></path><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"></path><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"></path><path d=\"M7 12h10\"></path></svg>","sliders-horizontal":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-sliders-horizontal\" aria-hidden=\"true\"><path d=\"M10 5H3\"></path><path d=\"M12 19H3\"></path><path d=\"M14 3v4\"></path><path d=\"M16 17v4\"></path><path d=\"M21 12h-9\"></path><path d=\"M21 19h-5\"></path><path d=\"M21 5h-7\"></path><path d=\"M8 10v4\"></path><path d=\"M8 12H3\"></path></svg>","sun-moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-sun-moon\" aria-hidden=\"true\"><path d=\"M12 2v2\"></path><path d=\"M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715\"></path><path d=\"M16 12a4 4 0 0 0-4-4\"></path><path d=\"m19 5-1.256 1.256\"></path><path d=\"M20 12h2\"></path></svg>","wrench":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-wrench\" aria-hidden=\"true\"><path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\"></path></svg>"};
+window.lucide={createIcons(){document.querySelectorAll('[data-lucide]').forEach(el=>{el.outerHTML=icons[el.dataset.lucide]||''})}};
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+#apx-design .apstage{padding:14px 5px;container-type:inline-size}
+#apx-design .ap{
+ --paper:light-dark(#e4edf2,#0b151e);--panel:light-dark(#f7fbfc,#182734);--ink:light-dark(#102d39,#ecf7fa);--dim:light-dark(#435e6c,#a5bfcb);--line:light-dark(#24445720,#c9eaff22);--hot:light-dark(#934518,#ffc28d);--green:light-dark(#086151,#74e1c4);--blue:light-dark(#065872,#89e9ff);--soft:light-dark(#d3eaf0,#163d4c);--rad:26px;
+ --glaze:light-dark(#faffff85,#182b36a1);--edge:light-dark(#ffffffd9,#d1f6ff38);--shine:light-dark(#ffffff9c,#deffff14);--tint:light-dark(#7cc4d1,#126278);--focus:light-dark(#003f53,#9aeaff);--action:light-dark(#113c4b,#acefff);
+ font:500 14px/1.38 Manrope,system-ui,sans-serif;max-width:400px;margin:auto;border:1px solid var(--edge);border-radius:36px;position:relative;isolation:isolate;overflow:hidden;color:var(--ink);box-shadow:0 18px 40px #031e301c,0 2px 6px #07151f1a;
+ background:radial-gradient(ellipse 72% 43% at 95% 17%,var(--tint),transparent),radial-gradient(ellipse 76% 29% at 23% 102%,var(--tint),transparent),linear-gradient(158deg,light-dark(#eff9fc,#142a3a),var(--paper) 58%,light-dark(#c7dbe3,#122533))}
+#apx-design .ap *{box-sizing:border-box}
+#apx-design .ap button,#apx-design .ap input,#apx-design .ap select{font:inherit;color:inherit;min-width:0}
+#apx-design .ap button{background:none;border:0;padding:0;display:flex;align-items:center;justify-content:center;gap:7px;transition:transform .17s,background .2s;cursor:var(--cursor-interaction,pointer)}
+#apx-design .ap button:active{transform:scale(.97)}
+#apx-design .ap button:hover{filter:brightness(.94)}
+#apx-design .ap :where(svg:not(.topo)){width:19px;height:19px;flex-shrink:0}
+#apx-design .ap header,.ap .row,#apx-design .ap .split{display:flex;align-items:center;gap:10px}
+#apx-design .ap header{padding:18px 18px 12px}
+#apx-design .ap .split{justify-content:space-between}
+#apx-design .ap .grow{flex:1;min-width:0;text-align:left}
+#apx-design .ap .brand{font-size:20px;letter-spacing:-.8px;font-weight:800}
+#apx-design .ap .brand span{color:var(--blue)}
+#apx-design .ap .round{width:42px;height:42px;background:var(--panel);border-radius:15px;border:1px solid var(--line)}
+#apx-design .ap .logo{background:linear-gradient(145deg,#19ceeb,#0058b4);border-radius:13px;width:37px;height:37px;display:grid;place-items:center;color:white}
+#apx-design .ap .logo svg{width:28px;height:28px}
+#apx-design .ap small{display:block;color:var(--dim);font-size:12px;font-weight:400;line-height:1.45}
+#apx-design .ap main{padding:0 16px 16px;min-height:635px}
+#apx-design .ap h2,#apx-design .ap h3{font:700 18px/1.2 Outfit,system-ui,sans-serif;letter-spacing:-.45px;color:inherit;margin:0}
+#apx-design .ap h2{font-size:27px;letter-spacing:-.9px;margin:10px 0 14px}
+#apx-design .ap .topo{position:absolute;inset:0 0 auto auto;width:100%;height:385px;z-index:-1;pointer-events:none;mask-image:linear-gradient(to left,#000 20%,transparent 85%)}
+#apx-design .ap .terrain{color:light-dark(#26778c,#8ce9ff);opacity:.38;fill:none;stroke:currentColor;stroke-width:.7}
+#apx-design .ap .hero{padding:22px 7px 18px;position:relative}
+#apx-design .ap .num{font-size:clamp(56px,18cqw,76px);letter-spacing:-.078em;line-height:1.15;font-weight:500}
+#apx-design .ap .unit{font-size:18px;font-weight:500;letter-spacing:-.7px;color:var(--dim);margin-left:6px}
+#apx-design .ap .eyebrow{font-size:13px;letter-spacing:.01em;font-weight:600;display:flex;align-items:center;gap:7px}
+#apx-design .ap .eyebrow svg{width:17px;height:17px}
+#apx-design .ap .summary{display:flex;align-items:center;padding:15px 0 4px;gap:19px}
+#apx-design .ap .summary div{display:flex;flex-direction:column;gap:2px;font-size:16px;letter-spacing:-.4px;font-weight:700}
+#apx-design .ap .summary div+div{border-left:1px solid var(--line);padding-left:19px}
+#apx-design .ap .summary small{font-size:12px;letter-spacing:0}
+#apx-design .ap .actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:16px 0 20px}
+#apx-design .ap .actions button,#apx-design .ap .cta{min-height:46px;border-radius:14px;background:var(--panel);font-size:13px;font-weight:600;border:1px solid var(--line)}
+#apx-design .ap .actions button:first-child,#apx-design .ap .cta{background:linear-gradient(125deg,#007cae,#0058bd);color:#fff;border:0;box-shadow:0 4px 10px #005caa22}
+#apx-design .ap .link{color:var(--blue);font-size:13px;font-weight:600;min-height:40px}
+#apx-design .ap .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);padding:0 13px}
+#apx-design .ap .item{width:100%;padding:11px 0;text-align:left;gap:10px}
+#apx-design .ap .item+.item{border-top:1px solid var(--line)}
+#apx-design .ap .item b{font-size:14px;display:block;font-weight:600;margin-bottom:2px}
+#apx-design .ap .tile{width:40px;height:40px;flex:none;border-radius:13px;display:grid;place-items:center;background:var(--soft);color:var(--blue)}
+#apx-design .ap .badge{font-weight:600;font-size:11px;border-radius:9px;padding:5px 8px;color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,transparent);white-space:nowrap}
+#apx-design .ap .alert{background:color-mix(in srgb,var(--hot) 9%,var(--panel));color:var(--hot)}
+#apx-design .ap .gap{margin:16px 0 7px}
+#apx-design .ap nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding:9px 9px 12px}
+#apx-design .ap nav button{flex-direction:column;gap:3px;font-size:11px;font-weight:500;color:var(--dim);height:52px}
+#apx-design .ap nav button[aria-current=page]{background:var(--soft);border-radius:16px;color:var(--blue);font-weight:700}
+#apx-design .ap .select,#apx-design .ap input{width:100%;background:var(--panel);padding:12px;border:1px solid var(--line);border-radius:13px;font-size:16px;min-height:46px}
+#apx-design .ap label{display:block;font-weight:500;margin:14px 0 6px}
+#apx-design .ap .cta{width:100%;margin-top:16px;font-size:15px}
+#apx-design .ap .bar{height:7px;background:var(--line);border-radius:9px;overflow:hidden;margin:9px 0 5px}
+#apx-design .ap .bar i{height:100%;display:block;border-radius:9px;background:var(--blue)}
+#apx-design .ap .inspect{display:grid;grid-template-columns:40% 1fr;align-items:center;gap:10px;padding:15px 0}
+#apx-design .ap .axle{position:relative;width:100%;max-width:130px;margin:auto;isolation:isolate;--steel:linear-gradient(90deg,#142532,#8298a1 28%,#455d6a 55%,#122836);--rod:linear-gradient(#8ca5b0,#435d6a 45%,#112536)}
+#apx-design .ap .axle .rig{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 2px #001f3329);pointer-events:none}
+#apx-design .ap .axle button{position:absolute;width:48%;height:45px;justify-content:flex-start;gap:3px;padding:0 0 0 5%;border-radius:13px;touch-action:manipulation}
+#apx-design .ap .axle button.right{right:0;flex-direction:row-reverse;padding:0 5% 0 0}
+#apx-design .ap .axle button.left{left:0}
+#apx-design .ap .axle button.individual{width:23%;padding:0;justify-content:center}
+#apx-design .ap .axle button.individual .tyre{flex-basis:56%}
+#apx-design .ap .axle button.left.inner{left:23%}
+#apx-design .ap .axle button.right.inner{right:23%}
+#apx-design .ap .tyreMode{padding-top:12px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+#apx-design .ap .tyreMode>span{font-size:12px;color:var(--dim);font-weight:600}
+#apx-design .ap .tray.tyreSwitch{--oil:var(--single);width:55%;min-width:145px;margin:0;padding:4px}
+#apx-design .ap .tyreSwitch button{min-height:36px;font-size:13px}
+#apx-design .ap .positionChoice{display:flex;gap:5px;margin-top:13px}
+#apx-design .ap .positionChoice button{min-height:44px;flex:1;border-radius:12px;font-size:12px;font-weight:700;border:1px solid var(--line)}
+#apx-design .ap .positionChoice button[aria-pressed=true]{background:var(--action);color:var(--paper)}
+#apx-design .ap .axle .tyre{flex:0 0 28%;height:35px;display:block;position:relative;border-radius:5px;box-shadow:inset 0 1px 1px #b9d3dc66,inset 0 -2px 2px #0009,0 2px 3px #06192742,0 0 0 1px #081a24;background:linear-gradient(90deg,#0c1b27,#3f5261 23%,#1e313d 57%,#0b1922)}
+#apx-design .ap .axle .tyre:before{content:"";position:absolute;inset:3px 1px;border-radius:3px;background:linear-gradient(90deg,transparent 24%,#081721 25% 32%,transparent 33% 67%,#081721 68% 75%,transparent 76%),repeating-linear-gradient(155deg,#06162188 0 1px,#8da8b435 1px 2px,transparent 2px 4px)}
+#apx-design .ap .axle .tyre:after{content:"";position:absolute;top:5px;bottom:5px;left:0;width:2px;border-radius:2px;background:var(--health);box-shadow:0 0 4px color-mix(in srgb,var(--health) 40%,transparent)}
+#apx-design .ap .axle button.right .tyre:after{left:auto;right:0}
+#apx-design .ap .axle button[aria-pressed=true] .tyre{background:linear-gradient(90deg,#044761,#178daa 40%,#065678);box-shadow:0 0 0 1px #062d44,0 0 0 2px #d8fbff,0 0 0 3px light-dark(#007595,#63ecff),0 0 12px #1cd5ff82}
+#apx-design .ap .axle button[aria-pressed=true] .tyre:after{width:3px}
+#apx-design .ap .mini{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+#apx-design .ap .mini>div{padding:13px}
+#apx-design .ap .mini strong{font-size:22px;letter-spacing:-.6px}
+@container (max-width:365px){#apx-design .ap main{padding:0 10px 12px}#apx-design .ap .actions button{flex-direction:column;gap:2px;min-height:58px}#apx-design .ap .item{gap:6px}#apx-design .ap .box{padding:0 9px}#apx-design .ap .item b{font-size:13px}#apx-design .ap .summary div{font-size:12px}#apx-design .ap .tile{width:33px;height:36px}#apx-design .ap .num{font-size:40px}#apx-design .ap .brand{font-size:18px}#apx-design .ap header{gap:6px;padding:13px 10px}#apx-design .ap .meter{height:143px;padding:14px 11px}#apx-design .ap .mini>div{padding:10px}}
+#apx-design .ap h2,#apx-design .ap h3{font-family:inherit;letter-spacing:-.04em}
+#apx-design .ap header{padding:21px 21px 6px;gap:12px}
+#apx-design .ap .brand{font-weight:800;letter-spacing:-1px;font-size:19px}
+#apx-design .ap .brand span{color:inherit;font-weight:500}
+#apx-design .ap .logo{background:none;width:32px;color:var(--ink)}
+#apx-design .ap .logo svg{width:34px;height:34px}
+#apx-design .ap main{padding:0 16px 12px;min-height:590px}
+#apx-design .ap .box,#apx-design .ap .round,#apx-design .ap .actions button,#apx-design .ap .select,#apx-design .ap input,#apx-design .ap nav,#apx-design .ap .reminder{
+ background:linear-gradient(124deg,var(--shine),transparent 42%) border-box,var(--glaze);
+ backdrop-filter:blur(var(--blur,22px)) saturate(155%);-webkit-backdrop-filter:blur(var(--blur,22px)) saturate(155%);
+ box-shadow:inset 0 1px 1px var(--edge),inset 0 -1px 1px var(--shine),0 7px 19px #0a2f4010;
+ border:1px solid var(--edge)}
+#apx-design .ap .round{border-radius:50%;height:44px;width:44px}
+#apx-design .ap .actions button,#apx-design .ap .actions button:first-child{border-radius:24px;color:var(--ink);font-size:13px}
+#apx-design .ap .actions button:first-child,#apx-design .ap .cta{color:var(--paper);background:var(--action);box-shadow:inset 0 1px 2px #ffffff50,0 6px 14px #08293f16;border:0}
+#apx-design .ap .actions{margin:4px 0 12px;gap:8px;grid-template-columns:1fr 1fr}
+#apx-design .ap .reminder{width:100%;text-align:left;justify-content:flex-start;padding:13px 14px;border-radius:var(--rad);gap:11px}
+#apx-design .ap .reminder b{font-size:13px;letter-spacing:-.2px}
+#apx-design .ap .reminder .tile{background:light-dark(#fee6cd,#623f2b);color:var(--hot);border-radius:50%;width:37px;height:37px}
+#apx-design .ap .gap{margin:13px 5px 6px}
+#apx-design .ap .box{padding:0 15px}
+#apx-design .ap .item{padding:13px 0}
+#apx-design .ap .item b{letter-spacing:-.25px;font-weight:700}
+#apx-design .ap small{font-weight:500}
+#apx-design .ap .badge{background:none;padding:3px 0;display:inline-flex;gap:6px;align-items:center;font-size:12px}
+#apx-design .ap .badge:before{content:'';width:6px;height:6px;display:block;background:var(--tone);border-radius:50%}
+#apx-design .ap .item>svg,#apx-design .ap .reminder>svg{width:15px;height:15px;color:var(--dim)}
+#apx-design .ap .item .plate{width:39px;height:35px;display:grid;place-items:center;color:var(--dim);font-size:11px;letter-spacing:-.3px;border:1px solid var(--line);border-radius:10px}
+#apx-design .ap nav{margin:0 14px 15px;padding:5px;position:relative;isolation:isolate;border-radius:36px;box-shadow:inset 0 1px 2px var(--edge),0 8px 24px #021f3426}
+#apx-design .ap nav button,#apx-design .ap nav button[aria-current=page]{border-radius:28px;position:relative;background:transparent;font-size:11px;height:54px}
+#apx-design .ap nav button[aria-current=page]{color:var(--ink);font-weight:800}
+#apx-design .ap nav:before{content:"";position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);transform:translateX(calc(100% * var(--active)));background:linear-gradient(165deg,var(--edge),transparent),var(--glaze);box-shadow:inset 0 0 0 1px var(--edge),inset 0 -2px 4px var(--shine),0 3px 9px #072d4124;border-radius:32px;transition:transform .38s cubic-bezier(.2,.8,.28,1.12)}
+#apx-design .ap .mini>div{padding:14px}
+#apx-design .ap .mini strong{font-size:20px;font-weight:600}
+#apx-design .ap .select{margin-top:7px}
+#apx-design .ap .inspect{padding:21px 0}
+#apx-design .ap .inspect .badge{margin:0 0 4px}
+#apx-design .ap .link{color:var(--dim);font-size:12px}
+#apx-design .ap .link svg{width:14px;height:14px}
+#apx-design .ap .actionline{display:flex;gap:8px;align-items:center}
+#apx-design .ap .actionline button{flex:1;min-height:44px}
+#apx-design .ap .actionline button:last-child{flex:0 0 44px}
+#apx-design .ap .cta{border-radius:30px}
+@container(max-width:360px){
+ #apx-design .ap header{padding:17px 13px 4px;gap:8px}
+ #apx-design .ap .logo{width:26px}
+ #apx-design .ap main{padding:0 10px 12px}
+ #apx-design .ap .box{padding:0 11px}
+ #apx-design .ap .mini>div{padding:12px}
+ #apx-design .ap .mini strong{font-size:17px}
+ #apx-design .ap .actions button{min-height:44px;flex-direction:row;gap:6px}
+ #apx-design .ap .summary{gap:12px}
+ #apx-design .ap .summary div+div{padding-left:12px}
+ #apx-design .ap .summary div{font-size:14px}
+ #apx-design .ap .item .plate{display:none}
+ #apx-design .ap .item{gap:7px}
+ #apx-design .ap .reminder{padding:11px;gap:8px}
+ #apx-design .ap .reminder small{font-size:11px}
+ #apx-design .ap .brand{font-size:17px}
+ #apx-design .ap header small{font-size:10px}
+ #apx-design .ap nav{margin:0 9px 10px}
+}
+#apx-design .ap main{position:relative;min-height:665px;display:flow-root}
+#apx-design .ap .hero{padding:17px 5px 13px}
+#apx-design .ap .total{align-items:baseline;justify-content:flex-start;gap:5px;line-height:1.1}
+#apx-design .ap .total .num{font-weight:500;letter-spacing:-.07em;font-size:clamp(55px,17cqw,70px)}
+#apx-design .ap .total .unit{font-size:22px;font-weight:600;color:var(--ink)}
+#apx-design .ap .total svg{color:var(--dim);height:16px;width:16px}
+#apx-design .ap .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:12px 0 0}
+#apx-design .ap .summary button{min-height:47px;flex-direction:column;align-items:flex-start;gap:3px;padding:0 0 0 15px;position:relative;border-radius:13px}
+#apx-design .ap .summary button:first-child{padding-left:3px}
+#apx-design .ap .summary button+button:before{content:"";position:absolute;left:0;height:62%;width:1px;background:var(--line)}
+#apx-design .ap .summary button strong{font-size:22px;font-weight:600;line-height:1.05;letter-spacing:-.8px}
+#apx-design .ap .summary small{display:flex;align-items:center;gap:5px;color:var(--dim);font-weight:600;white-space:nowrap}
+#apx-design .ap .summary small:before{content:"";border-radius:50%;width:6px;height:6px;background:var(--tone)}
+#apx-design .ap .summary button:hover{background:var(--glaze)}
+#apx-design .ap .fleetTitle{display:flex;justify-content:space-between;align-items:center;margin:20px 5px 12px}
+#apx-design .ap .fleetTitle small{font-weight:600}
+#apx-design .ap .item .plate{width:42px;border-radius:11px;background:var(--shine)}
+#apx-design .ap .lineup .item{padding:12px 0}
+#apx-design .ap .tray{position:relative;isolation:isolate;background:var(--glaze);border-radius:28px;padding:5px;display:flex;border:1px solid var(--edge);margin:16px 0;backdrop-filter:blur(var(--blur))}
+#apx-design .ap .tray button{width:50%;min-height:41px;font-weight:600;font-size:13px;color:var(--dim)}
+#apx-design .ap .tray button[aria-pressed=true]{color:var(--ink)}
+#apx-design .ap .tray:before{content:"";position:absolute;z-index:-1;left:5px;top:5px;bottom:5px;width:calc(50% - 5px);border-radius:24px;transform:translateX(calc(100% * var(--oil)));background:linear-gradient(145deg,var(--edge),var(--glaze));box-shadow:inset 0 0 0 1px var(--edge),0 3px 9px #031d3721;transition:transform .4s cubic-bezier(.21,.91,.29,1.09)}
+#apx-design .ap .glassStage{position:absolute;inset:0;z-index:-1;transition:opacity .45s ease,transform .62s cubic-bezier(.22,1,.36,1)}
+#apx-design .ap .glassStage[data-away="true"]{opacity:.24;transform:scale(1.08) translate(5%,2%)}
+#apx-design .ap .ghost{position:absolute;pointer-events:none;z-index:1;width:100%;top:0;left:0}
+#apx-design .ap .fly{position:absolute;z-index:2;pointer-events:none;transform-origin:top left;background:linear-gradient(140deg,var(--shine),transparent),var(--glaze);border-radius:var(--rad);border:1px solid var(--edge);box-shadow:inset 0 1px 2px var(--edge),0 14px 29px #102e4624;backdrop-filter:blur(16px)}
+#apx-design .ap .topo circle:first-child{transform-box:fill-box;transform-origin:center;animation:apPing 4.6s ease-in-out infinite}
+#apx-design .ap nav{z-index:3}
+#apx-design .ap nav button{transition:color .3s ease,transform .18s ease}
+#apx-design .ap button:active{transform:scale(.959);transition-duration:.1s}
+#apx-design .ap .reminder,#apx-design .ap .round,#apx-design .ap nav{background:radial-gradient(170px 90px at var(--px,15%) 0%,var(--shine),transparent),var(--glaze)}
+#apx-design .ap .routeList .item{min-height:69px}
+@keyframes apPing{0%,100%{transform:scale(.95);opacity:.11}50%{transform:scale(1.15);opacity:.18}}
+@container(max-width:350px){#apx-design .ap .summary button{padding-left:10px}#apx-design .ap .summary small{font-size:11px}#apx-design .ap .total .unit{font-size:19px}}
+@media(prefers-reduced-motion:reduce){#apx-design .ap *,#apx-design .ap *:before{transition:none!important;animation:none!important}}
+#apx-design .ap .actions .cta{margin:0}
+#apx-design .ap .tripInfo{padding:14px;margin-top:12px;line-height:1.5}
+#apx-design .ap .reading{padding:13px 0}
+#apx-design .ap .reading+.reading{border-top:1px solid var(--line)}
+#apx-design .ap .session{text-align:center;margin:12px 0}
+#apx-design .ap .cancel{width:100%;min-height:44px}
+#apx-design .ap .round{min-width:44px;min-height:44px}
+</style>
+<div id="apx-design" class="viz-dotted-background" aria-label="AxlePulse owner preview">
+<div class="apstage"><div class="ap" aria-label="AxlePulse"></div></div>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById('apx-design');
+ const fleet=[
+ ['TN 28 AB 4521','Delhi',248600,4.09,'In bay',12,'Senthil Kumar',5,3],
+ ['TN 88 K 9014','Kolkata',312450,3.88,'On trip',14,'Muruganandam R',4,2],
+ ['TN 28 BX 7742','Mumbai',184200,4.35,'Idle',10,'Karthikeyan P',3,1],
+ ['TN 34 M 5508','Guwahati',406900,3.48,'On trip',16,'Velmurugan S',4,1]];
+ const fmt=n=>n.toLocaleString('en-IN');
+ const icon=n=>'<i aria-hidden="true" data-lucide="'+n+'"></i>';
+ const badge=(s,t)=>'<span class="badge" style="--tone:var(--'+t+')">'+s+'</span>';
+ const model={theme:'System',radius:24,frost:22};
+ const symbol='<svg viewBox="0 0 36 36" aria-hidden="true" fill="currentColor"><path d="M1 30 15 5h6L7 30Zm10 0L23 9l12 21h-7l-5-10-6 10Z"/><path d="M20 30l3-5 3 5Z" fill="var(--blue)"/></svg>';
+ function terrain(route){
+  const layers=Array.from({length:52},(_,i)=>{
+   const n=i*5.2;
+   return '<path d="M'+(91+n)+' -22 C'+(105+n)+' 76 '+(238+n)+' 54 '+(200+n*.88)+' 111 S'+(118+n*.87)+' 172 '+(171+n*.73)+' 218 S'+(343+n*.8)+' 278 '+(168+n*.9)+' 428"/>';
+  }).join('');
+  const road='M430 18C357 96 267 88 263 134S390 160 344 218S233 250 246 308S332 340 343 400';
+  return '<svg class="topo" viewBox="0 0 400 385" preserveAspectRatio="none" aria-hidden="true"><g class="terrain">'+layers+'</g>'+(route?'<g fill="none" stroke-linecap="round"><path d="'+road+'" stroke="var(--edge)" stroke-width="9"/><path d="'+road+'" stroke="var(--blue)" stroke-width="2.8"/><path d="'+road+'" stroke="var(--edge)" stroke-width="1" stroke-dasharray="2 6"/></g><g transform="translate(263 134)"><circle r="33" fill="var(--blue)" opacity=".12"/><circle r="25" fill="var(--glaze)" stroke="var(--edge)"/><circle r="19" fill="var(--action)"/><path d="M0 -11 8 9 0 5 -8 9Z" fill="var(--paper)" transform="rotate(18)"/></g><circle cx="344" cy="218" r="6" fill="var(--blue)" stroke="var(--panel)" stroke-width="3"/>':'')+'</svg>'
+ }
+ const apps=[...root.querySelectorAll('.ap')];
+ const pages=['Home','Manage','Trips','Insights','Log trip','Alerts','Fleet','Trip preview','Edit trip'];
+ const states=apps.map(()=>({page:1,trip:4,history:[],id:0,slot:4,oil:false,filter:'',single:false,inner:false}));
+ let chassisSerial=0;
+ function drawChassis(groups,steer,selected,slotName,single,inner){
+  const uid='rig'+(++chassisSerial)+'-';
+  const y=i=>88+i*52+(i>=steer?38:0);
+  const last=y(groups.length-1),height=last+33;
+  const px=height*45/52;
+  const sides=[0,1].map(side=>'<g transform="'+(side?'translate(144 0) scale(-1 1)':'translate(0 0)')+'">'+
+    '<rect x="51" y="41" width="8" height="'+(last-21)+'" rx="2" fill="url(#rail)"/>'+
+    '<path d="M52 57V'+(last+18)+'" stroke="#96b1bf"/>'+
+    '<g transform="translate(0 '+(y(steer)-45)+')">'+
+    '<rect x="25" y="-16" width="26" height="33" rx="5" fill="url(#alloy)" stroke="#4b6878"/>'+
+    '<path d="M25 -9H51M25 10H51" stroke="#405463" stroke-width="3"/>'+
+    '<path d="M26 -10H50M26 9H50" stroke="#96b1bf"/>'+
+    '<circle cx="32" cy="-1" r="3" fill="#435866" stroke="#c7dce4"/>'+
+    '</g></g>').join('');
+  const shafts=groups.map((n,i)=>'<g transform="translate(0 '+y(i)+')">'+
+   '<rect x="17" y="-5" width="110" height="10" rx="3" fill="url(#steel)" stroke="#192d38"/>'+
+   [45,99].map(x=>'<g transform="translate('+x+' 0)"><rect x="-4" y="-16" width="8" height="32" rx="3" fill="url(#rail)"/><rect x="-6" y="-7" width="12" height="14" rx="2" fill="url(#steel)"/><circle r="2.2" fill="#9bb5c1" stroke="#1e3444"/></g>').join('')+
+   (n===2?'<circle r="13" cx="72" fill="url(#hub)" stroke="#152934"/><circle r="7.5" cx="72" fill="#273e4b" stroke="#77909b"/><circle r="4" cx="72" fill="url(#hub)"/>':'<path d="M25 -10L39 -15H105L119 -10" stroke="#435c6a" stroke-width="3" fill="none"/><rect x="61" y="-9" width="22" height="18" rx="5" fill="url(#steel)" stroke="#243844"/><path d="M67 -4H77M67 0H77M67 4H77" stroke="#112735" stroke-width="1.5"/>')+
+   '</g>').join('');
+  const art=`<svg class="rig" viewBox="0 0 144 ${height}" preserveAspectRatio="none" aria-hidden="true">
+   <defs>
+    <linearGradient id="rail"><stop stop-color="#102633"/><stop offset=".3" stop-color="#708b98"/><stop offset=".65" stop-color="#374c5a"/><stop offset="1" stop-color="#0b1b25"/></linearGradient>
+    <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#92acbb"/><stop offset=".36" stop-color="#536b79"/><stop offset="1" stop-color="#172c39"/></linearGradient>
+    <linearGradient id="alloy"><stop stop-color="#5b7889"/><stop offset=".18" stop-color="#c0d6df"/><stop offset=".45" stop-color="#e4eff4"/><stop offset="1" stop-color="#4e697c"/></linearGradient>
+    <linearGradient id="shell" x2=".2" y2="1"><stop stop-color="#faffff"/><stop offset=".54" stop-color="#e2f1f5"/><stop offset="1" stop-color="#8ba8b7"/></linearGradient>
+    <linearGradient id="glass" x2=".6" y2="1"><stop stop-color="#102736"/><stop offset=".45" stop-color="#3b6576"/><stop offset="1" stop-color="#0e2534"/></linearGradient>
+    <radialGradient id="hub" cx=".35" cy=".24" r=".8"><stop stop-color="#8099a5"/><stop offset="1" stop-color="#142632"/></radialGradient>
+   </defs>
+   <rect x="56" y="48" width="32" height="${last-31}" rx="5" fill="#1b3847" opacity=".18"/>
+   <path d="M54 66L89 104M89 66L54 104M54 ${last-22}L89 ${last-32}M54 ${last-32}L89 ${last-22}" stroke="#46616e" stroke-width="4"/>
+   <rect x="68" y="54" width="8" height="${last-53}" fill="url(#rail)"/>
+   <rect x="62" y="${y(steer)-57}" width="20" height="27" rx="6" fill="url(#steel)" stroke="#1d333f"/>
+   <path d="M64 ${y(steer)-50}h16m-16 5h16m-16 5h16" stroke="#223944" stroke-width="2"/>
+   ${sides}${shafts}
+   <g transform="translate(0 ${last+21})">
+    <rect x="26" width="92" height="7" rx="2" fill="url(#steel)"/>
+    <path d="M29 3h12M103 3h12" stroke="#ff8061" stroke-width="3"/>
+    <rect x="64" y="1" width="16" height="5" rx="1" fill="#f4cc7c"/>
+   </g>
+   <path d="M23 23L10 26V36M121 23L134 26V36" fill="none" stroke="#203c4b" stroke-width="3"/>
+   <g fill="url(#steel)" stroke="#1b313e"><rect x="5" y="28" width="8" height="15" rx="3"/><rect x="131" y="28" width="8" height="15" rx="3"/></g>
+   <path d="M18 55V24Q18 7 35 5Q72 1 109 5Q126 7 126 24V55Q126 62 119 62H25Q18 62 18 55Z" fill="url(#shell)" stroke="#4b6879" stroke-width="1.2"/>
+   <path d="M25 15Q27 9 37 9H107Q117 9 119 15" fill="none" stroke="#7392a2" stroke-width="2"/>
+   <path d="M24 22Q24 14 37 14Q72 11 107 14Q120 14 120 22L115 38Q72 33 29 38Z" fill="url(#glass)" stroke="#193a4b" stroke-width="1.5"/>
+   <path d="M28 21Q72 14 116 21" stroke="#9ee8f6" stroke-width="1.5" opacity=".78" fill="none"/>
+   <path d="M45 15L30 35H41L57 14ZM62 14L47 34H51L67 14Z" fill="#dcfcff" opacity=".13"/>
+   <path d="M72 14V35M36 32L60 29M84 29L108 32" stroke="#0e2e3b" stroke-width="1.7"/>
+   <path d="M21 32L30 42H114L123 32V52L113 59H31L21 52Z" fill="#096982"/>
+   <path d="M23 42L32 47H112L121 42" fill="none" stroke="#45d0da" stroke-width="2"/>
+   <rect x="39" y="38" width="66" height="23" rx="6" fill="url(#shell)" stroke="#7895a1"/>
+   <rect x="55" y="42" width="34" height="14" rx="3" fill="#90adba" stroke="#f4feff"/>
+   <path d="M59 46H85M59 49H85M59 52H85" stroke="#506f7f" stroke-width="1.6"/>
+   <path d="M23 17L29 11M115 11L121 17" stroke="#f3ae47" stroke-width="3" stroke-linecap="round"/>
+  </svg>`.replaceAll('id="','id="'+uid).replaceAll('url(#','url(#'+uid);
+  const controls=groups.map((n,i)=>[0,1].map(side=>{
+   const j=i*2+side,split=single&&n===2;
+   return (split?['outer','inner']:[n===2?'pair':'single']).map(part=>{
+    const chosen=selected===j&&(!split||inner===(part==='inner'));
+    const warning=i===steer&&side===0&&part!=='inner';
+    return '<button class="'+(side?'right':'left')+(split?' individual '+part:'')+'" data-slot="'+j+'" data-part="'+part+'" aria-label="'+slotName(j)+' '+part+(warning?', replace soon':', healthy')+'" aria-pressed="'+chosen+'" style="top:'+(y(i)*45/52-22.5)+'px;--health:'+(warning?'#ff904d':'#40d5ae')+'">'+
+     '<span class="tyre"></span>'.repeat(split?1:n)+'</button>';
+   }).join('');
+  }).join('')).join('');
+  return '<div class="axle" style="height:'+px+'px">'+art+controls+'</div>';
+ }
+ const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const ease='cubic-bezier(.21,.8,.21,1)';
+ const spring='cubic-bezier(.22,1,.32,1.06)';
+ const move=(el,frames,ms,curve=ease,delay=0)=>{
+   if(!el?.animate||calm())return;
+   return el.animate(frames,{duration:ms,easing:curve,delay,fill:'backwards'});
+ };
+ function retire(el,frames,ms){
+   const a=move(el,frames,ms);
+   if(a)a.onfinish=()=>el.remove();else el.remove();
+ }
+ // Sample trips live only until the preview is reloaded.
+ const trips=fleet.flatMap((r,id)=>{
+  const km=[5200,5900,4100,6460][id],fuel=[1258,1510,892,1903][id];
+  return [{id,start:r[2],end:r[2]+2500,fuel:625},
+          {id,start:r[2]-km,end:r[2],fuel}];
+ }).sort((a,b)=>Number(a.end>fleet[a.id][2])-Number(b.end>fleet[b.id][2]));
+ const distance=t=>t.end-t.start;
+ const sum=(rows,get)=>rows.reduce((n,t)=>n+get(t),0);
+ const mileage=rows=>(sum(rows,distance)/sum(rows,t=>t.fuel)).toFixed(2);
+ const primary=(label,attr,ic='')=>'<button class="cta" '+attr+'>'+(ic?icon(ic):'')+label+'</button>';
+ const logButton=primary('Log trip','data-go="4"','plus');
+ const pencil='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg>';
+
+ function restore(saved){
+  const v=saved?.privateContent;
+  if(!Array.isArray(v))return;
+  v.forEach((s,i)=>{if(states[i]&&Number.isInteger(s?.page)&&pages[s.page]&&s.page<=6&&Number.isInteger(s.id)&&fleet[s.id])Object.assign(states[i],{page:s.page,id:s.id,slot:Number.isInteger(s.slot)&&s.slot>=0&&s.slot<[8,8,6,10][s.id]?s.slot:2,single:!!s.single,inner:!!s.inner,oil:!!s.oil,filter:fleet.some(r=>r[4]===s.filter)?s.filter:''})});
+ }
+ restore(window.openai?.widgetState);
+ function paint(){for(const el of apps){el.style.setProperty('--rad',model.radius+'px');el.style.setProperty('--blur',model.frost+'px');el.style.colorScheme=model.theme==='System'?'inherit':model.theme.toLowerCase()}}
+ function render(k,from=null){
+  const app=apps[k],s=states[k],p=s.page,f=fleet[s.id],oil=s.oil;
+  const total=trips.length,record=trips[s.trip];
+  const editing=p===8, start=editing?record.start:Math.max(...trips.filter(t=>t.id===s.id).map(t=>t.end));
+  const route='Namakkal → '+f[1]+' → Namakkal';
+  const detail=(key,value)=>'<div class="split reading"><small>'+key+'</small><b>'+value+'</b></div>';
+  const summary='<div class="box tripInfo"><b>'+route+'</b><small>'+f[0]+' · '+f[5]+'W</small><small>'+f[6]+'</small></div>';
+  const pick='<select aria-label="Selected lorry" class="select" data-fleet>'+fleet.map((r,j)=>'<option value="'+j+'" '+(s.id===j?'selected':'')+'>'+r[0]+' · '+r[5]+'W</option>').join('')+'</select>';
+  const car=(r,j)=>'<button class="item" data-car="'+j+'"><span class="plate">'+r[5]+'W</span><span class="grow"><b>'+r[0]+'</b><small>'+(r[4]==='On trip'?r[1]+' · '+r[6]:r[4]==='Idle'?'Namakkal yard':'Tyre service')+'</small></span>'+badge(r[4],['hot','green','dim','green'][j])+icon('chevron-right')+'</button>';
+  const row=(a,b,c,i,d,t='blue')=>'<button class="item" '+d+'><span class="tile '+(t==='hot'?'alert':'')+'">'+icon(i)+'</span><span class="grow"><b>'+a+'</b><small>'+b+'</small></span>'+badge(c,t)+'</button>';
+  const actions='<div class="actions">'+logButton+'<button data-inspect>'+icon('scan-line')+'Inspect tyres</button></div>';
+  const urgent='<button class="reminder" data-car="0"><span class="tile">'+icon('disc-3')+'</span><span class="grow"><b>Rear left pair · 2,600 km left</b><small>TN 28 AB 4521 · Retreaded tyres</small></span>'+icon('chevron-right')+'</button>';
+  const header=(a,b,n)=>'<div class="split gap"><h3>'+a+'</h3><button class="link" data-go="'+n+'">'+b+' '+icon('arrow-up-right')+'</button></div>';
+  const list='<div class="box lineup">'+fleet.map((r,j)=>p!==6||!s.filter||r[4]===s.filter?car(r,j):'').join('')+'</div>';
+  const mini=(a,b,c,d)=>'<div class="mini"><div class="box"><small>'+a+'</small><strong>'+b+'</strong></div><div class="box"><small>'+c+'</small><strong>'+d+'</strong></div></div>';
+  const hero='<div class="hero"><div class="eyebrow">'+icon('route')+'Total trips</div><button class="total" data-go="2" aria-label="View all '+total+' completed trips"><span class="num">'+total+'</span><span class="unit">completed</span>'+icon('arrow-up-right')+'</button><div class="summary">'+['On trip','Idle','In bay'].map((status,i)=>'<button data-status="'+status+'" style="--tone:var(--'+['green','dim','hot'][i]+')"><strong>'+fleet.filter(r=>r[4]===status).length+'</strong><small>'+['On trip','Idle','In service'][i]+'</small></button>').join('')+'</div></div>';
+  const groups={10:[1,2,2],12:[1,1,2,2],14:[1,2,2,2],16:[1,1,2,2,2]}[f[5]];
+  const steer=groups.filter(n=>n===1).length;
+  const slotName=j=>(j<steer*2?'Steer '+(1+Math.floor(j/2)):'Rear '+(1+Math.floor(j/2)-steer))+' · '+(j%2?'Right':'Left');
+  const dual=s.slot>=steer*2,individual=s.single&&dual;
+  const wheels=drawChassis(groups,steer,s.slot,slotName,s.single,s.inner);
+  const part=dual?(individual?(s.inner?'Inner':'Outer'):'Pair'):'Single';
+  const retread=s.slot===steer*2;
+  const run=(retread?37400:15600+2500*s.slot)-(individual&&s.inner?(retread?11200:2300):0);
+  const target=retread?40000:65000,worn=run/target>=.9;
+  const mode='<div class="tyreMode"><span>Tyre selection</span><div class="tray tyreSwitch" role="group" aria-label="Tyre selection"><button data-mode="pair" aria-pressed="'+!s.single+'">Pair</button><button data-mode="single" aria-pressed="'+s.single+'">Single</button></div></div>';
+  const choose=individual?'<div class="positionChoice" role="group" aria-label="Tyre position">'+(s.slot%2?['Inner','Outer']:['Outer','Inner']).map(pos=>'<button data-position="'+pos+'" aria-pressed="'+(pos===part)+'">'+pos+'</button>').join('')+'</div>':'';
+  const bar=(n,t='blue')=>'<div class="bar"><i style="width:'+n+'%;background:var(--'+t+')"></i></div>';
+  const inspector='<div class="box">'+mode+'<div class="inspect">'+wheels+'<div aria-live="polite"><small>'+f[5]+'W chassis</small><h3 style="margin:6px 0 4px">'+slotName(s.slot)+'</h3><small style="margin-bottom:7px">'+(individual?part+' tyre':dual?'Pair · most worn':'Single tyre')+'</small>'+badge(worn?'Replace soon':'Healthy',worn?'hot':'green')+'<div style="margin-top:12px;font-weight:600">'+fmt(run)+' km run</div>'+bar(run/target*100,worn?'hot':'green')+'<small>'+fmt(target-run)+' km left</small><small style="margin-top:8px">'+(retread?'Retreaded':'Original')+'</small>'+choose+'</div></div></div>';
+  let content='';
+  if(p===0)content=hero+actions+header('Needs attention','23 alerts',5)+urgent+'<div class="fleetTitle"><h3>My fleet</h3><small>4 lorries</small></div>'+list;
+  if(p===1)content='<h2>Manage lorry</h2>'+pick+'<div class="tray"><button data-oil="0" aria-pressed="'+(!oil)+'">'+icon('disc-3')+'Tyres</button><button data-oil="1" aria-pressed="'+oil+'">'+icon('droplet')+'Oil & grease</button></div>'+(oil?'<div class="box">'+['Engine oil','Crown oil','Gearbox oil','Wheel grease'].map((a,j)=>'<div style="padding:16px 0"><div class="split"><b>'+a+'</b>'+badge(j<f[8]?'Due soon':'Healthy',j<f[8]?'hot':'green')+'</div>'+bar(j<f[8]?95-j*9:38+j*3,j<f[8]?'hot':'green')+'</div>').join('')+'</div>':inspector)+mini('Tyre alerts',f[7],'Oil alerts',f[8])+logButton;
+  if(p===2)content='<h2>Trip register</h2>'+mini('Completed trips',total,'Distance',fmt(sum(trips,distance))+' km')+logButton+
+   '<div class="fleetTitle"><h3>Completed trips</h3><small>Latest first</small></div><div class="box routeList">'+
+   trips.map((t,i)=>[t,i]).reverse().map(([t,i])=>{
+    const r=fleet[t.id];
+    return row(r[0],r[1]+' · Trip #'+(i+1),fmt(distance(t))+' km','route','data-trip="'+i+'"');
+   }).join('')+'</div>'+ '<small class="session">Sample trips reset on reload.</small>';
+  if(p===3)content='<h2>Fuel efficiency</h2>'+mini('Fleet mileage',mileage(trips)+' km/L','Diesel filled',fmt(sum(trips,t=>t.fuel))+' L')+'<div class="box">'+fleet.map((r,j)=>'<button class="item" data-car="'+j+'"><span class="grow"><span class="split"><b>'+r[0]+'</b><strong>'+mileage(trips.filter(t=>t.id===j))+' km/L</strong></span>'+bar(mileage(trips.filter(t=>t.id===j))*20,j===2?'green':'blue')+'<small>Namakkal → '+r[1]+'</small></span></button>').join('')+'</div>';
+  if(p===7)content='<div class="split"><h2>Trip preview</h2><button class="round" data-edit aria-label="Edit trip" title="Edit trip">'+pencil+'</button></div>'+
+   '<div class="split">'+badge('Completed','green')+'<small>Trip #'+(s.trip+1)+'</small></div>'+summary+
+   mini('Distance',fmt(distance(record))+' km','Mileage',mileage([record])+' km/L')+
+   '<div class="box">'+detail('Start odometer',fmt(record.start)+' km')+detail('Closing odometer',fmt(record.end)+' km')+detail('Diesel filled',fmt(record.fuel)+' L')+'</div>'+
+   primary('Done','data-done')+'<small class="session">Sample trips reset on reload.</small>';
+  if(p===4||editing)content='<h2>'+(editing?'Edit trip':'Log trip')+'</h2>'+(editing?'':pick)+summary+
+   '<div class="split reading"><small>Start odometer</small><b>'+fmt(start)+' km</b></div>'+
+   '<label>Closing odometer (km)<input data-end type="number" inputmode="numeric" value="'+(editing?record.end:start+2500)+'"></label>'+
+   '<label>Diesel filled (L)<input data-fuel type="number" inputmode="decimal" step="any" value="'+(editing?record.fuel:625)+'"></label>'+
+   '<div data-result aria-live="polite"></div>'+primary(editing?'Save changes':'Complete trip','data-save')+
+   (editing?'<button class="link cancel" data-back>Cancel</button>':'');
+  if(p===5)content='<h2>Maintenance alerts</h2>'+mini('Tyres','16','Oil & grease','7')+'<div class="box">'+fleet.map((r,j)=>row(r[0],r[7]+' tyres · '+r[8]+' oil services',(r[7]+r[8])+' due','wrench','data-car="'+j+'"','hot')).join('')+'</div>';
+  if(p===6)content='<h2>'+(s.filter==='In bay'?'In service':s.filter||'Fleet lorries')+'</h2>'+list+actions+'<button class="link" data-go="0">View full fleet</button>';
+  const active=[0,1,2,3,2,1,0,2,2][p];
+  if(!app.querySelector('nav')){
+   app.innerHTML='<div class="glassStage">'+terrain(true)+'</div><header><div class="lead"></div><div class="grow"><div class="brand">Axle<span>Pulse</span></div><small>Namakkal Bulk Logistics</small></div><button class="round" data-theme aria-label="Switch light or dark theme">'+icon('sun-moon')+'</button><button class="round" data-go="5" aria-label="23 maintenance alerts">'+icon('bell')+'</button></header><main></main><nav>'+['house','sliders-horizontal','route','chart-no-axes-combined'].map((ic,j)=>'<button data-go="'+j+'">'+icon(ic)+pages[j]+'</button>').join('')+'</nav>';
+   app.onpointermove=e=>{
+    const el=e.target.closest('nav,.round,.reminder');
+    if(el&&!calm())el.style.setProperty('--px',e.clientX-el.getBoundingClientRect().left+'px');
+   };
+  }
+  app.querySelector('.glassStage').dataset.away=String(p!==0);
+  app.querySelector('.lead').innerHTML=p?'<button class="round" data-back aria-label="Back">'+icon('arrow-left')+'</button>':'<div class="logo">'+symbol+'</div>';
+  const main=app.querySelector('main');
+  main.innerHTML=content;
+  if(p===4||editing)calculate();
+  if(from?.kind==='page' && app.getBoundingClientRect().top<0)app.scrollIntoView({block:'start'});
+  const buttons=app.querySelectorAll('nav button');
+  buttons.forEach((b,j)=>{if(j===active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  if(from?.kind==='oil'||from?.kind==='mode')void main.offsetWidth;
+  app.style.setProperty('--single',String(+s.single));
+  app.style.setProperty('--oil',String(+oil));
+  app.style.setProperty('--active',String(active));
+  if(globalThis.lucide)lucide.createIcons({attrs:{width:18,height:18}});
+  if(!calm()){
+   if(!from||from.kind==='page'){
+    const back=p===0&&from;
+    const dir=from&&active<from.active?-1:1;
+    const sheet=p===4||p===5;
+    const start=sheet?'translateY(68px) scale(.963)':back?'translateY(-10px) scale(.979)':from?'translateX('+dir*24+'px) scale(.986)':'translateY(15px)';
+    [...main.children].forEach((child,i)=>move(child,[{opacity:0,transform:start},{opacity:1,transform:'none'}],sheet?510:430,ease,Math.min(i,5)*24));
+    move(buttons[active]?.querySelector('svg'),[{transform:'scale(.82)'},{transform:'translateY(-2px) scale(1.13)',offset:.48},{transform:'none'}],410);
+    if(from?.rect){
+     const destination=back?main.querySelector('[data-car="'+s.id+'"]'):main.querySelector('.box');
+     if(destination){
+      const a=from.rect,b=destination.getBoundingClientRect(),o=app.getBoundingClientRect();
+      const fly=document.createElement('div');fly.className='fly';
+      Object.assign(fly.style,{left:b.left-o.left+'px',top:b.top-o.top+'px',width:b.width+'px',height:b.height+'px'});
+      app.append(fly);
+      retire(fly,[{opacity:.95,transform:'translate('+(a.left-b.left)+'px,'+(a.top-b.top)+'px) scale('+(a.width/b.width)+','+(a.height/b.height)+')'},{opacity:.42,offset:.62},{transform:'none',opacity:0}],490);
+     }
+    }
+   }else if(from.kind==='slot'||from.kind==='mode'){
+    move(main.querySelector('.inspect>div:last-child'),[{opacity:.35,transform:'translateY(7px)'},{opacity:1,transform:'none'}],285);
+    move(main.querySelector('[data-slot][aria-pressed="true"]'),[{transform:'scale(.89)'},{transform:'scale(1.09)',offset:.5},{transform:'none'}],365);
+   }else{
+    move(main.querySelector('.box'),[{opacity:.1,transform:'translateX('+(oil?14:-14)+'px)'},{opacity:1,transform:'none'}],360);
+   }
+   main.querySelectorAll('.bar i').forEach((bar,i)=>move(bar,[{transform:'scaleX(0)',transformOrigin:'left'},{transform:'scaleX(1)',transformOrigin:'left'}],510,ease,75+i*45));
+  }
+  function commit(kind='page',source=null){
+   app.querySelectorAll('.fly,.ghost').forEach(el=>el.remove());
+   const rect=source?.getBoundingClientRect();
+   if(kind==='page'&&!calm()){
+    const prev=main.cloneNode(true);
+    prev.className='ghost';prev.inert=true;prev.setAttribute('aria-hidden','true');
+    prev.style.top=main.offsetTop+'px';
+    app.append(prev);
+    retire(prev,[{opacity:.94,transform:'none'},{opacity:0,transform:s.page===0?'translateY(26px) scale(.96)':'translateY(-8px) scale(.975)'}],215);
+   }
+   render(k,{kind,rect,active});
+   window.openai?.setWidgetState?.({modelContent:{screen:pages[s.page],lorry:fleet[s.id][0]},privateContent:states.map(a=>({...a}))})?.catch(()=>{});
+  }
+  function select(id){s.id=id;s.slot=[4,2,2,4][id];s.oil=false;s.inner=false}
+  app.onchange=e=>{if(e.target.hasAttribute('data-fleet')){select(+e.target.value);commit('change')}};
+  function calculate(){
+   const km=main.querySelector('[data-end]').valueAsNumber-start,litres=main.querySelector('[data-fuel]').valueAsNumber;
+   const valid=Number.isSafeInteger(start+km)&&Number.isInteger(km)&&km>0&&litres>0&&Number.isFinite(km/litres);
+   main.querySelector('[data-result]').innerHTML=valid?mini('Distance',fmt(km)+' km','Mileage',(km/litres).toFixed(2)+' km/L'):'<div role="alert" style="color:var(--hot)">Check closing reading and diesel amount.</div>';
+   return valid?{id:s.id,start,end:start+km,fuel:litres}:null;
+  }
+  app.oninput=e=>{if(e.target.matches('input'))calculate()};
+  app.onclick=e=>{
+   const b=e.target.closest('button');if(!b)return;
+   const d=b.dataset;
+   if('theme' in d){
+    model.theme=(model.theme==='Dark'||model.theme==='System'&&matchMedia('(prefers-color-scheme:dark)').matches)?'Light':'Dark';
+    const before=getComputedStyle(app).color;
+    paint();
+    move(app,[{color:before},{color:getComputedStyle(app).color}],310);
+    move(b,[{transform:'rotate(-85deg) scale(.78)'},{transform:'none'}],500,spring);
+    return
+   }
+   const remember=()=>s.history.push({page:p,id:s.id,slot:s.slot,inner:s.inner,oil:s.oil,filter:s.filter});
+   if('back' in d)Object.assign(s,s.history.pop()||{page:0});
+   if('done' in d){s.page=2;s.history=[]}
+   if('save' in d){
+    const trip=calculate();if(!trip)return;
+    if(editing){trips[s.trip]=trip;s.history.pop()}
+    else {s.trip=trips.push(trip)-1;s.history=[{page:2}]}
+    s.page=7;
+   }
+   if('edit' in d){remember();s.page=8}
+   if('trip' in d){remember();s.trip=+d.trip;select(trips[s.trip].id);s.page=7}
+   if('inspect' in d){remember();s.oil=false;s.page=1}
+   if('go' in d){
+    if(+d.go===p)return;
+    if(b.closest('nav')||+d.go===0)s.history=[];else remember();
+    s.page=+d.go
+   }
+   if('status' in d||'car' in d)remember();
+   if('status' in d){s.filter=d.status;s.page=6}
+   if('car' in d){select(+d.car);s.page=1}
+   if('oil' in d){s.oil=!!+d.oil;s.page=1}
+   const source='car' in d?b:p===1&&s.page===0?main.querySelector('.box'):null;
+   if('mode' in d)s.single=d.mode==='single';
+   if('slot' in d){s.slot=+d.slot;s.inner=d.part==='inner'}
+   if('position' in d)s.inner=d.position==='Inner';
+   commit('mode' in d?'mode':('slot' in d||'position' in d)?'slot':'oil' in d?'oil':'page',source);
+   if(e.detail===0){
+    const dest='mode' in d?'[data-mode][aria-pressed="true"]':'position' in d?'[data-position][aria-pressed="true"]':'slot' in d?'[data-slot][aria-pressed="true"]':'oil' in d?'[data-oil="'+Number(s.oil)+'"]':p===1&&s.page===0?'[data-car="'+s.id+'"]':null;
+    if(dest)main.querySelector(dest)?.focus({preventScroll:true});
+   }
+  };
+ }
+ const redraw=()=>{apps.forEach((_,i)=>render(i));paint()};
+ redraw();
+ window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState){const prior=JSON.stringify(states);restore(e.detail.globals.widgetState);if(JSON.stringify(states)!==prior)redraw()}});
+ if(globalThis.Tweak){const controls=new Tweak({container:root,onChange:paint});controls.addSelect(model,'theme',{label:'Appearance',options:['System','Light','Dark']});controls.addSlider(model,'radius',{label:'Corner radius',min:10,max:32,unit:'px'});controls.addSlider(model,'frost',{label:'Glass blur',min:0,max:38,unit:'px'})}
+})();
+</script>
+</body></html>

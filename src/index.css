@@ -1,29 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* Glacier Cyan Light Theme (Default) + Obsidian Cyan Dark Theme */
 :root,
 [data-theme="light"] {
-  --bg: #F1F7FA;
+  --bg: #E4EDF2;
   --surface: rgba(255, 255, 255, 0.86);
   --surface-elevated: rgba(255, 255, 255, 0.84);
   --surface-muted: #E6F1F7;
   --line: rgba(12, 74, 110, 0.10);
-  --ink: #0B1922;
-  --ink-muted: #526775;
+  --ink: #102D39;
+  --ink-muted: #435E6C;
   --ink-faint: #8FA3B0;
 
-  --accent: #0284C7;
+  --accent: #113C4B;
   --on-accent: #FFFFFF;
   --accent-soft: rgba(14, 165, 233, 0.12);
-  --accent-strong: #0369A1;
+  --accent-strong: #065872;
 
   --hero-start: #0D2231;
-  --hero-end: #0284C7;
+  --hero-end: #113C4B;
 
   --present: #10B981;
   --present-soft: #E3F7F0;
@@ -44,19 +44,19 @@
 }
 
 [data-theme="dark"] {
-  --bg: #0B1016;
-  --surface: #161E29;
+  --bg: #0B151E;
+  --surface: #182734;
   --surface-elevated: rgba(22, 30, 41, 0.84);
   --surface-muted: #1E2937;
   --line: rgba(255, 255, 255, 0.09);
-  --ink: #F1F5F9;
-  --ink-muted: #94A3B8;
+  --ink: #ECF7FA;
+  --ink-muted: #A5BFCB;
   --ink-faint: #64748B;
 
-  --accent: #38BDF8;
+  --accent: #ACEFFF;
   --on-accent: #09131D;
   --accent-soft: rgba(56, 189, 248, 0.16);
-  --accent-strong: #7DD3FC;
+  --accent-strong: #89E9FF;
 
   --hero-start: #132238;
   --hero-end: #0C4A6E;

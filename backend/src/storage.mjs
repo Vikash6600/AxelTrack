@@ -25,22 +25,14 @@ export class FleetStorage {
     if (!this.filePath) {
       return this.#createInitialDb();
     }
-    try {
-      if (fs.existsSync(this.filePath)) {
-        const raw = fs.readFileSync(this.filePath, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.fleet && Array.isArray(parsed.fleet.vehicles)) {
-          return {
-            schema_version: parsed.schema_version ?? 'axlepulse.v1',
-            fleet: parsed.fleet,
-            preferences: parsed.preferences ?? createSeedPreferences(),
-            sync_mutations: parsed.sync_mutations ?? {},
-            request_logs: Array.isArray(parsed.request_logs) ? parsed.request_logs : [],
-          };
-        }
+    if (fs.existsSync(this.filePath)) {
+      // Only a missing database is a first run. Never replace unreadable data.
+      const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+      const keys = Object.keys(createSeedFleetState());
+      if (!keys.every(key => Array.isArray(parsed?.fleet?.[key]))) {
+        throw new Error('Invalid fleet database. Restore a valid backup before restarting.');
       }
-    } catch {
-      // Fallback to fresh seed if corrupted file
+      return { ...this.#createInitialDb(), ...parsed };
     }
     const fresh = this.#createInitialDb();
     this.#persist(fresh);
@@ -60,9 +52,26 @@ export class FleetStorage {
     return this.db;
   }
 
+  #staging = false;
+
+  transaction(fn) {
+    const previous = this.db;
+    this.#staging = true;
+    try {
+      const result = fn();
+      this.#persist(this.db);
+      return result;
+    } catch (error) {
+      this.db = previous;
+      throw error;
+    } finally {
+      this.#staging = false;
+    }
+  }
+
   commit(nextDb) {
+    if (!this.#staging) this.#persist(nextDb);
     this.db = nextDb;
-    this.#persist(this.db);
     return this.db;
   }
 
@@ -76,7 +85,6 @@ export class FleetStorage {
 
   appendRequestLog(entry) {
     const logs = [...this.db.request_logs, entry].slice(-250);
-    this.db = { ...this.db, request_logs: logs };
-    this.#persist(this.db);
+    this.commit({ ...this.db, request_logs: logs });
   }
 }

@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 const rawUrl =
   (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_SUPABASE_URL?.trim()) || '';
 
-const supabaseUrl = rawUrl
+export const supabaseUrl = rawUrl
   .replace(/\/(rest|auth)\/v1\/?$/, '')
   .replace(/\/+$/, '');
 

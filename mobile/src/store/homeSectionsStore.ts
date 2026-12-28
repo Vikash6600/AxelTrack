@@ -11,25 +11,25 @@ export type HomeSectionId =
 
 export type HomeSectionsMap = Record<HomeSectionId, boolean>;
 
-export const HOME_SECTION_META: ReadonlyArray<{
+export const HOME_SECTION_META: readonly {
   id: HomeSectionId;
   title: string;
   description: string;
-}> = [
+}[] = [
   {
     id: 'heroMileage',
-    title: 'Fleet Efficiency & Mileage',
-    description: 'Hero km/L card, distance, diesel filled & alert counts',
+    title: 'Trip overview',
+    description: 'Total completed trips and fleet status filters',
   },
   {
     id: 'quickActions',
     title: 'Quick Actions Row',
-    description: 'Log Trip, Chassis & Insights one-tap tiles',
+    description: 'Log trip and inspect tyres',
   },
   {
     id: 'fleetLorries',
     title: 'Fleet Lorries List',
-    description: 'Per-truck odometer, km/L & live status rows',
+    description: 'Lorry readings and current status',
   },
   {
     id: 'needsAction',

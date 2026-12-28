@@ -7,6 +7,10 @@ export function formatKm(value: number): string {
   return `${formatIndianNumber(value)} km`;
 }
 
+export function formatLiters(value: number): string {
+  return `${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`;
+}
+
 export function formatMileage(kmPerLiter: number): string {
   if (!Number.isFinite(kmPerLiter) || kmPerLiter <= 0) return '0.00 km/L';
   return `${kmPerLiter.toFixed(2)} km/L`;

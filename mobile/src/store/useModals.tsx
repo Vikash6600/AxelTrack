@@ -38,7 +38,8 @@ export const ModalsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [vehicleModalMode, setVehicleModalMode] = useState<
     'add' | 'edit' | null
   >(null);
-  const [tripDetail, setTripDetail] = useState<Trip | null>(null);
+  const [tripDetailId, setTripDetailId] = useState<string | null>(null);
+  const tripDetail = tripDetailId ? state.trips.find((trip) => trip.id === tripDetailId) ?? null : null;
 
   const openReplaceMostWorn = useCallback(() => {
     if (!selectedVehicle) return;
@@ -79,7 +80,7 @@ export const ModalsProvider: React.FC<{ children: React.ReactNode }> = ({
         replaceState,
         vehicleModalMode,
         tripDetail,
-        openQuickTrip: () => setQuickTripOpen(true),
+        openQuickTrip: () => selectedVehicle ? setQuickTripOpen(true) : setVehicleModalMode('add'),
         closeQuickTrip: () => setQuickTripOpen(false),
         openQuickOil: () => setQuickOilOpen(true),
         closeQuickOil: () => setQuickOilOpen(false),
@@ -89,8 +90,11 @@ export const ModalsProvider: React.FC<{ children: React.ReactNode }> = ({
         closeReplaceTire: () => setReplaceState(null),
         openVehicleModal: (mode) => setVehicleModalMode(mode),
         closeVehicleModal: () => setVehicleModalMode(null),
-        openTripDetail: (trip) => setTripDetail(trip),
-        closeTripDetail: () => setTripDetail(null),
+        openTripDetail: (trip) => {
+          setQuickTripOpen(false);
+          setTripDetailId(trip.id);
+        },
+        closeTripDetail: () => setTripDetailId(null),
       }}
     >
       {children}

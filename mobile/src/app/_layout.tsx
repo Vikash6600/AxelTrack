@@ -12,7 +12,6 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QuickOilModal } from '../components/modals/QuickOilModal';
-import { QuickTripModal } from '../components/modals/QuickTripModal';
 import { TireReplacementModal } from '../components/modals/TireReplacementModal';
 import { TripDetailModal } from '../components/modals/TripDetailModal';
 import { VehicleConfigModal } from '../components/modals/VehicleConfigModal';
@@ -20,11 +19,12 @@ import { AuthGate } from '../components/auth/AuthGate';
 import { SideMenuDrawer } from '../components/shell/SideMenuDrawer';
 import { AuthProvider } from '../store/useAuth';
 import { FleetProvider } from '../store/useFleetStore';
-import { ModalsProvider } from '../store/useModals';
+import { ModalsProvider, useModals } from '../store/useModals';
 import { ShellProvider } from '../store/useShell';
 import { ThemeProvider, useAppTheme } from '../ui/theme/ThemeProvider';
 
 function RootAppShell() {
+  const { quickTripOpen, tripDetail, quickOilOpen, replaceState, vehicleModalMode } = useModals();
   const { colors, scheme } = useAppTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -39,11 +39,10 @@ function RootAppShell() {
       </Stack>
 
       <SideMenuDrawer />
-      <QuickTripModal />
-      <QuickOilModal />
-      <TireReplacementModal />
-      <TripDetailModal />
-      <VehicleConfigModal />
+      {quickOilOpen && <QuickOilModal />}
+      {replaceState && <TireReplacementModal />}
+      {(quickTripOpen || tripDetail) && <TripDetailModal />}
+      {vehicleModalMode && <VehicleConfigModal />}
     </View>
   );
 }

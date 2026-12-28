@@ -1,3 +1,4 @@
+import { isApiConfigured } from '../../api/fleetApi';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import React from 'react';
@@ -29,11 +30,11 @@ export default function MasterSettingsScreen() {
   const { sections, toggle, reset } = useHomeSections();
   const { resetDemoData } = useFleetStore();
 
-  const themeOptions: Array<{
+  const themeOptions: {
     id: ThemePreference;
     label: string;
     hint: string;
-  }> = [
+  }[] = [
     { id: 'light', label: 'Glacier Light', hint: 'Bright cyan glass' },
     { id: 'dark', label: 'Obsidian Dark', hint: 'Smoked cyan glass' },
     { id: 'system', label: 'System', hint: 'Follows device' },
@@ -155,7 +156,7 @@ export default function MasterSettingsScreen() {
       </View>
 
       {/* Data Controls */}
-      <View style={{ gap: 10 }}>
+      {!isApiConfigured() && (      <View style={{ gap: 10 }}>
         <Text style={type.title}>Fleet Data</Text>
         <Card padded={false}>
           <Pressable
@@ -189,7 +190,7 @@ export default function MasterSettingsScreen() {
             />
           </Pressable>
         </Card>
-      </View>
+      </View>)}
 
       <Pressable
         onPress={() => router.navigate('/')}

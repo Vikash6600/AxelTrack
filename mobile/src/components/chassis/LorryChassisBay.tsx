@@ -1063,3 +1063,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
 });
+
+StaticChassisLayer.displayName = 'StaticChassisLayer';
+StaticCabinLayer.displayName = 'StaticCabinLayer';
+TireSlotItem.displayName = 'TireSlotItem';

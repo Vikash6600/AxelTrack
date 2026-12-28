@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type {
@@ -110,10 +110,6 @@ const TireInspectorCardComponent: React.FC<TireInspectorCardProps> = ({
     return { good, warn, crit, watch };
   }, [allVehicleTires, vehicle.current_odometer]);
 
-  useEffect(() => {
-    setEditingTarget(false);
-    if (pairSummary) setTargetInput(String(pairSummary.targetKm));
-  }, [primary?.id, selectedTires.length, pairSummary?.targetKm]);
 
   const statusColors: Record<HealthStatus, { bg: string; text: string }> = {
     healthy: { bg: colors.presentSoft, text: colors.present },
@@ -330,7 +326,7 @@ const TireInspectorCardComponent: React.FC<TireInspectorCardProps> = ({
               </Pressable>
             </View>
           ) : (
-            <Pressable onPress={() => setEditingTarget(true)}>
+            <Pressable onPress={() => { setTargetInput(String(pairSummary.targetKm)); setEditingTarget(true); }}>
               <Text style={[type.caption, { color: colors.accent }]}>
                 Target: {formatKm(pairSummary.targetKm)} (tap to edit)
               </Text>
@@ -533,3 +529,5 @@ const styles = StyleSheet.create({
 });
 
 export const TireInspectorCard = React.memo(TireInspectorCardComponent);
+
+RadialGauge.displayName = 'RadialGauge';

@@ -1,3 +1,4 @@
+import { validDate } from '../../../mobile/src/utils/fleetSync';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Droplets, X } from 'lucide-react';
@@ -41,6 +42,7 @@ export const QuickOilModal: React.FC<QuickOilModalProps> = ({
   const [changedOdo, setChangedOdo] = useState(
     String(vehicle.current_odometer)
   );
+  const [error, setError] = useState('');
   const [changedDate, setChangedDate] = useState(todayIsoDate());
   const [brandNote, setBrandNote] = useState('');
 
@@ -48,13 +50,14 @@ export const QuickOilModal: React.FC<QuickOilModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const odo = Number(changedOdo);
-    if (!selectedServiceId || !Number.isFinite(odo) || odo < 0) return;
+    if (!validDate(changedDate)) return setError('Enter a valid service date (YYYY-MM-DD).');
+    const odo = changedOdo.trim() ? Number(changedOdo) : NaN;
+    if (!selectedServiceId || !Number.isSafeInteger(odo) || odo < 0) return setError('Enter a valid odometer in whole kilometres.');
 
     onConfirm({
       serviceId: selectedServiceId,
       changed_odo: odo,
-      changed_date: changedDate || todayIsoDate(),
+      changed_date: changedDate,
       brand_note: brandNote.trim() || undefined,
     });
     onClose();
@@ -240,6 +243,7 @@ export const QuickOilModal: React.FC<QuickOilModalProps> = ({
               />
             </div>
 
+            {error && <p role="alert" style={{color: 'var(--absent)'}}>{error}</p>}
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"

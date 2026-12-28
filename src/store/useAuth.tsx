@@ -45,10 +45,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [membership, setMembership] = useState<SupabaseOrgContext | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
 
+  const request = React.useRef(0);
   const resolveMembership = useCallback(async (uid: string, userEmail: string | null) => {
+    const version = ++request.current;
     setStatus('loading');
     setRoleError(null);
     const res = await fetchOrgMembership(uid);
+    if (request.current !== version) return;
     if (res.ok) {
       setMembership(res.membership);
       setEmail(userEmail);
@@ -56,6 +59,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setStatus('signedIn');
     } else {
       setMembership(null);
+      request.current++;
       setActiveSupabaseContext(null);
       setRoleError(res.error);
       setStatus('roleError');
@@ -64,12 +68,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
+      request.current++;
       setActiveSupabaseContext(null);
       setStatus('offlineDemo');
       return;
     }
 
     let mounted = true;
+    const cancelRequest = () => { request.current++; };
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
       const session = data.session;
@@ -79,6 +85,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         setUserId(null);
         setMembership(null);
+        request.current++;
         setActiveSupabaseContext(null);
         setStatus('signedOut');
       }
@@ -93,12 +100,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setUserId(null);
         setEmail(null);
         setMembership(null);
+        request.current++;
         setActiveSupabaseContext(null);
         setStatus((prev) => (prev === 'offlineDemo' ? 'offlineDemo' : 'signedOut'));
       }
     });
 
     return () => {
+      cancelRequest();
       mounted = false;
       listener.subscription.unsubscribe();
     };
@@ -127,6 +136,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [resolveMembership]);
 
   const signOut = useCallback(async () => {
+    request.current++;
     setActiveSupabaseContext(null);
     setMembership(null);
     setEmail(null);
@@ -147,6 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [userId, email, resolveMembership]);
 
   const enterOfflineDemo = useCallback(() => {
+    request.current++;
     setActiveSupabaseContext(null);
     setStatus('offlineDemo');
   }, []);

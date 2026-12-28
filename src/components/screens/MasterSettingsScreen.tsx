@@ -1,3 +1,4 @@
+import { isApiConfigured } from '../../api/fleetApi';
 import React from 'react';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import {
@@ -136,7 +137,7 @@ export const MasterSettingsScreen: React.FC<MasterSettingsScreenProps> = ({
       </div>
 
       {/* Fleet Data */}
-      <div className="space-y-2.5">
+      {!isApiConfigured() && (      <div className="space-y-2.5">
         <h2 className="text-base font-bold px-1" style={{ color: 'var(--ink)' }}>
           Fleet Data
         </h2>
@@ -169,7 +170,7 @@ export const MasterSettingsScreen: React.FC<MasterSettingsScreenProps> = ({
           </div>
           <ChevronRight className="w-4 h-4" style={{ color: 'var(--ink-faint)' }} />
         </button>
-      </div>
+      </div>)}
 
       <button
         type="button"

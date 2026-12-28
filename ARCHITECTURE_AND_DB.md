@@ -67,7 +67,7 @@ src/
 ### Screen 1: Home (`src/components/screens/HomeScreen.tsx`)
 - **Greeting & Lorry Switcher Pills:** Time-of-day greeting, date, and clickable lorry pills showing registration, wheel badge, and odometer.
 - **Hero Summary Card:** Selected lorry's Master Odometer, active route, `km/L` badge, Diesel Logged (`L`), Tire Health (`Good · Due`), Next Oil/Grease remaining km, and one-tap jump into **Chassis**.
-- **5 One-Tap Quick Action Tiles:** `Log Trip` (`QuickTripModal`), `Log Oil` (`QuickOilModal`), `Replace Tire` (`TireReplacementModal`), `Add Lorry` (`VehicleConfigModal`), and `Insights` (switches tab).
+- Home offers Log Trip, Chassis and Insights. Manage contains the maintenance controls.
 - **Fleet Distance Card:** Fleet-wide logged km, round-trip count, fleet weighted `km/L`, per-truck distance bars, and `On Trip` / `Service Bay` counts.
 - **Needs Action (`TOP_ACTIONS = 3` + `See all N`):** Aggregates all fleet-wide tires `>= 70%`, oils `>= 70%`, and recent trips `<= -0.15 km/L` below Route Master target. Clicking any item jumps straight to that lorry and screen.
 
@@ -283,7 +283,7 @@ CREATE TABLE oil_service_history (
 ### 8.3 Owner-First `Truck at glance` Home & `Master Settings` Customization
 - **Home Screen (`Truck at glance`):** Displays configurable cards ([index.tsx](file:///d:/Projects/Truck/mobile/src/app/(tabs)/index.tsx), [HomeScreen.tsx](file:///d:/Projects/Truck/src/components/screens/HomeScreen.tsx)):
   1. `heroMileage` — Fleet Efficiency (`km/L`), `On Trip · Service Bay` badge, Total Distance, Diesel (`L`), and `Tyre · Oil` alert counts
-  2. `quickActions` — 4 uniform one-tap tiles (`Log Trip`, `Manage`, `Chassis`, `Insights`)
+  2. `quickActions` — 3 uniform one-tap tiles (`Log Trip`, `Chassis`, `Insights`)
   3. `fleetLorries` — Fleet Lorries matrix (`reg_number`, wheel badge, odometer, `km/L`, `Trip`/`Bay`/`Idle` status)
   4. `needsAction` — Prioritized fleet action items (`Top 3` + `See all`)
   5. `lastHandover` — Latest completed trip summary strip
@@ -294,3 +294,31 @@ CREATE TABLE oil_service_history (
 - **Web Unit Tests:** `pnpm test` (`vitest run`, 7/7 tests in `src/utils/telemetry.test.ts`) — Passed.
 - **Mobile TypeScript Check:** `npm --prefix d:\Projects\Truck\mobile run typecheck` (`tsc --noEmit`) — Passed.
 - **Mobile Android Expo Bundle:** `npx expo export --platform android --output-dir dist-verify` (`EXPO_NO_TELEMETRY=1`, 1,813 modules, `4.4MB` `.hbc`) — Passed.
+
+## 9. AxlePulse UI prototype — Version 20
+
+**Design preview only.** Keep this snapshot intact. Future implementation will use a separate folder.
+
+[Open the interactive preview](prototypes/v20/index.html) · [Original prototype fragment](prototypes/v20/axlepulse.fragment.html)
+
+Open `prototypes/v20/index.html` directly in a browser. It starts on Manage with sample data and does not write fleet records.
+
+- **Home** highlights completed trips, lorries on trips, idle lorries, vehicles in service and maintenance priorities. Average fleet mileage moves to Insights.
+- **Appearance and motion** retain frosted glass, arctic blue and petrol colours, light and dark themes, sliding navigation, spring transitions and reduced-motion support.
+- **Chassis** shows a detailed cab, frame, driveshaft, axles and treaded tyres for 10W, 12W, 14W and 16W layouts.
+- **Pair mode** selects both tyres on one side of a dual axle and shows the most worn tyre's readings. Steer tyres remain individually selectable.
+- **Single mode** lets the owner tap either tyre directly or use the Inner and Outer buttons. The selected tyre has its own highlight, wear status, distance run and remaining kilometres. Inner always means closest to the centre of the chassis.
+
+### Verification before implementation
+
+The prototype selection checks covered all 52 tyre positions across the four sample layouts and switching back to Pair mode. For implementation, verify both sides of each axle, the 14W lift layout and that a single replacement updates and archives only the selected tyre.
+
+## 10. Version 21 completed trips
+
+[Interactive design reference](prototypes/v21/index.html)
+
+On web and mobile, completing a trip and opening a history row both show the saved trip in a read-only preview. The pencil opens the closing odometer and diesel readings. Save recalculates distance and mileage. Cancel discards the draft. Done opens the register after completion or returns to the previous screen for a trip opened from history.
+
+A client-generated trip ID links the original handover to any offline corrections. The sync queue retains edits in order for each trip. The current vehicle odometer never decreases when correcting an older reading. Supabase allows owners and managers to edit completed trips.
+
+Apply outstanding migrations through [0006](backend/supabase/migrations/0006_completed_trip_edits.sql) before deploying the updated clients. See [backend setup](backend/README.md) for migration order.

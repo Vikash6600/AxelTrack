@@ -1,12 +1,10 @@
+import { latestTrip } from '../../../mobile/src/utils/fleetSync';
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  BarChart3,
-  CheckCircle2,
-  ChevronRight,
-  Plus,
-  Truck,
-} from 'lucide-react';
+import { ArrowUpRight, Bell, ChevronRight, Disc3, Droplets, Fuel, Plus, Route, ScanLine, SunMoon } from 'lucide-react';
+import { sync } from '../../api/fleetApi';
+import { useAppTheme } from '../../store/useTheme';
+import { FleetMark, RouteArt } from './RouteArt';
+import './home.css';
 import { useHomeSections } from '../../store/homeSectionsStore';
 import type {
   Driver,
@@ -21,7 +19,6 @@ import {
   getWheelConfigMeta,
 } from '../../utils/axleLayouts';
 import {
-  formatIndianNumber,
   formatKm,
   formatMileage,
 } from '../../utils/format';
@@ -41,12 +38,9 @@ interface HomeScreenProps {
   oils: OilService[];
   trips: Trip[];
   routes: RouteMaster[];
-  fleetAvgMileage: number;
-  fleetTotalDieselLiters: number;
-  fleetTotalDistanceKm: number;
+  onOpenMenu: () => void;
   onSelectVehicle: (vehicleId: string) => void;
   onOpenManage: (sub: 'tyre' | 'oil', tire?: TirePosition) => void;
-  onOpenInsights: () => void;
   onOpenTrips: () => void;
   onOpenLastTrip?: (trip: Trip) => void;
   onQuickTrip: () => void;
@@ -61,7 +55,11 @@ interface FleetActionItem {
   onClick: () => void;
 }
 
-const TOP_ACTIONS = 3;
+const statuses = [
+  { value: 'On Trip', label: 'On trip', tone: 'green' },
+  { value: 'Idle / Handover', label: 'Idle', tone: 'dim' },
+  { value: 'Service Bay', label: 'In service', tone: 'hot' },
+] as const;
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   vehicles,
@@ -71,12 +69,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   oils,
   trips,
   routes,
-  fleetAvgMileage,
-  fleetTotalDieselLiters,
-  fleetTotalDistanceKm,
+  onOpenMenu,
   onSelectVehicle,
   onOpenManage,
-  onOpenInsights,
   onOpenTrips,
   onOpenLastTrip,
   onQuickTrip,
@@ -84,14 +79,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const { sections } = useHomeSections();
   const [showAllActions, setShowAllActions] = useState(false);
 
-  const onTripCount = vehicles.filter((v) => v.status === 'On Trip').length;
-  const serviceBayCount = vehicles.filter((v) => v.status === 'Service Bay').length;
-
-  const alertCounts = useMemo(() => {
-    const tiresDue = summaries.reduce((s, f) => s + f.tireAlerts, 0);
-    const oilsDue = summaries.reduce((s, f) => s + f.oilAlerts, 0);
-    return { tiresDue, oilsDue };
-  }, [summaries]);
+  const { scheme, toggleScheme } = useAppTheme();
+  const status = React.useSyncExternalStore(sync.subscribe, sync.status, sync.status);
+  const [filter, setFilter] = useState<Vehicle['status']>();
+  const fleet = summaries.filter(s => !filter || s.vehicle.status === filter);
 
   const actionItems = useMemo<FleetActionItem[]>(() => {
     const items: FleetActionItem[] = [];
@@ -174,30 +165,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     onOpenTrips,
   ]);
 
-  const shownActions = showAllActions
-    ? actionItems
-    : actionItems.slice(0, TOP_ACTIONS);
-
-  // 3 uniform Quick Actions matching Fleet Telemetry workflow
-  const quickButtons = [
-    {
-      label: 'Log Trip',
-      icon: <Plus className="w-5 h-5" />,
-      onClick: onQuickTrip,
-    },
-    {
-      label: 'Chassis',
-      icon: <Truck className="w-5 h-5" />,
-      onClick: () => onOpenManage('tyre'),
-    },
-    {
-      label: 'Insights',
-      icon: <BarChart3 className="w-5 h-5" />,
-      onClick: onOpenInsights,
-    },
-  ];
-
-  const lastTrip = trips[0];
+  const shownActions = showAllActions ? actionItems : actionItems.slice(0, 1);
+  const lastTrip = latestTrip(trips);
   const lastTripVeh = lastTrip
     ? vehicles.find((v) => v.id === lastTrip.vehicle_id)
     : undefined;
@@ -206,347 +175,90 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     : undefined;
 
   return (
-    <div className="max-w-[780px] mx-auto space-y-5">
-      <h1
-        className="text-2xl sm:text-3xl font-extrabold tracking-tight"
-        style={{ color: 'var(--ink)' }}
-      >
-        Truck at glance
-      </h1>
-
-      {/* 1. Ocean Cyan Contrast Hero Card */}
-      {sections.heroMileage && (
-        <motion.button
-          type="button"
-          onClick={onOpenInsights}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="w-full text-left rounded-[26px] p-5 cursor-pointer transition-transform active:scale-[0.99]"
-          style={{
-            background:
-              'linear-gradient(135deg, var(--hero-start) 0%, var(--hero-end) 100%)',
-            color: '#F8FAFC',
-            boxShadow:
-              '0 18px 36px -12px rgba(12, 74, 110, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.2)',
-          }}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div
-                className="text-[10px] font-bold uppercase tracking-wider"
-                style={{ color: 'rgba(186, 230, 253, 0.84)' }}
-              >
-                Fleet Efficiency · {vehicles.length} Lorries
-              </div>
-              <div className="flex items-baseline gap-1.5 mt-1">
-                <span className="text-3xl sm:text-4xl font-extrabold font-mono-tabular">
-                  {fleetAvgMileage > 0 ? fleetAvgMileage.toFixed(2) : '—'}
-                </span>
-                <span
-                  className="text-sm font-semibold"
-                  style={{ color: 'rgba(186, 230, 253, 0.86)' }}
-                >
-                  km/L
-                </span>
-              </div>
-            </div>
-
-            <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                borderColor: 'rgba(255, 255, 255, 0.16)',
-              }}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              {onTripCount} Trip · {serviceBayCount} Bay
-            </span>
+    <div className="fleet-stage">
+      <div className="fleet-home" style={{ colorScheme: scheme }}>
+        <RouteArt />
+        <header>
+          <button className="logo" aria-label="Open side menu" onClick={onOpenMenu}><FleetMark /></button>
+          <div className="grow">
+            <div className="brand">Axle<span>Pulse</span></div>
+            <small>Fleet overview</small>
           </div>
-
-          <div className="grid grid-cols-3 gap-2.5 mt-4">
-            <div
-              className="rounded-2xl p-2.5 border"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                borderColor: 'rgba(255, 255, 255, 0.14)',
-              }}
-            >
-              <div
-                className="text-[10px]"
-                style={{ color: 'rgba(186, 230, 253, 0.82)' }}
-              >
-                Distance
-              </div>
-              <div className="text-xs sm:text-sm font-bold font-mono-tabular mt-0.5">
-                {formatKm(fleetTotalDistanceKm)}
-              </div>
-            </div>
-
-            <div
-              className="rounded-2xl p-2.5 border"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                borderColor: 'rgba(255, 255, 255, 0.14)',
-              }}
-            >
-              <div
-                className="text-[10px]"
-                style={{ color: 'rgba(186, 230, 253, 0.82)' }}
-              >
-                Diesel
-              </div>
-              <div className="text-xs sm:text-sm font-bold font-mono-tabular text-emerald-300 mt-0.5">
-                {formatIndianNumber(fleetTotalDieselLiters)} L
-              </div>
-            </div>
-
-            <div
-              className="rounded-2xl p-2.5 border"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                borderColor: 'rgba(255, 255, 255, 0.14)',
-              }}
-            >
-              <div
-                className="text-[10px]"
-                style={{ color: 'rgba(186, 230, 253, 0.82)' }}
-              >
-                Alerts
-              </div>
-              <div className="text-xs sm:text-sm font-bold font-mono-tabular text-amber-300 mt-0.5">
-                {alertCounts.tiresDue}T · {alertCounts.oilsDue} Oil
-              </div>
-            </div>
-          </div>
-        </motion.button>
-      )}
-
-      {/* 2. 3 Uniform Quick Actions */}
-      {sections.quickActions && (
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-          {quickButtons.map((q) => (
-            <button
-              key={q.label}
-              type="button"
-              onClick={q.onClick}
-              className="flex flex-col items-center gap-1.5 py-1.5 rounded-2xl transition-transform active:scale-95 cursor-pointer group"
-            >
-              <div
-                className="w-13 h-13 sm:w-14 sm:h-14 rounded-[18px] liquid-glass flex items-center justify-center transition-transform group-hover:scale-105"
-                style={{ color: 'var(--accent)' }}
-              >
-                {q.icon}
-              </div>
-              <span
-                className="text-[11px] font-semibold"
-                style={{ color: 'var(--ink-muted)' }}
-              >
-                {q.label}
-              </span>
+          <button className="round" onClick={toggleScheme} aria-label="Switch theme"><SunMoon /></button>
+          <button className="round" aria-label={actionItems.length + ' alerts'} onClick={() => {
+            setShowAllActions(true);
+            requestAnimationFrame(() => document.getElementById('fleet-alerts')?.scrollIntoView({ block: 'start' }));
+          }}><Bell /></button>
+        </header>
+        <div className="dashboard">
+          {status && <button className="link" onClick={sync.retry}>{status}</button>}
+          {sections.heroMileage && <div className="hero">
+            <div className="eyebrow"><Route />Total trips</div>
+            <button className="total" onClick={onOpenTrips}>
+              <span className="num">{trips.length.toLocaleString('en-IN')}</span>
+              <span className="unit">completed</span><ArrowUpRight />
             </button>
-          ))}
-        </div>
-      )}
-
-      {/* 3. Fleet Lorries Card */}
-      {sections.fleetLorries && (
-        <div className="rounded-[24px] p-4 sm:p-5 liquid-glass space-y-2">
-          <div className="flex items-center justify-between">
-            <span
-              className="text-[11px] font-extrabold uppercase tracking-wider"
-              style={{ color: 'var(--ink-muted)' }}
-            >
-              Fleet Lorries
-            </span>
-            <button
-              type="button"
-              onClick={() => onOpenManage('tyre')}
-              className="text-xs font-bold cursor-pointer"
-              style={{ color: 'var(--accent-strong)' }}
-            >
-              Inspect ›
-            </button>
-          </div>
-
-          <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
-            {summaries.map((s) => {
-              const meta = getWheelConfigMeta(s.vehicle.wheel_config);
-              const badge =
-                s.vehicle.status === 'On Trip'
-                  ? { bg: 'var(--present-soft)', fg: 'var(--present)', label: 'Trip' }
-                  : s.vehicle.status === 'Service Bay'
-                  ? { bg: 'var(--half-soft)', fg: 'var(--half)', label: 'Bay' }
-                  : { bg: 'var(--surface-muted)', fg: 'var(--ink-muted)', label: 'Idle' };
-
-              return (
-                <button
-                  key={s.vehicle.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectVehicle(s.vehicle.id);
-                    onOpenManage('tyre');
-                  }}
-                  className="w-full flex items-center justify-between py-2.5 text-left cursor-pointer hover:opacity-80"
-                >
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="text-xs font-bold font-mono-tabular"
-                        style={{ color: 'var(--ink)' }}
-                      >
-                        {s.vehicle.reg_number}
-                      </span>
-                      <span
-                        className="px-1.5 py-0.5 rounded-md text-[9px] font-bold"
-                        style={{
-                          backgroundColor: 'var(--surface-muted)',
-                          color: 'var(--ink-muted)',
-                        }}
-                      >
-                        {meta.badge}
-                      </span>
-                    </div>
-                    <div
-                      className="text-[11px] font-mono-tabular mt-0.5"
-                      style={{ color: 'var(--ink-muted)' }}
-                    >
-                      {formatKm(s.vehicle.current_odometer)} ·{' '}
-                      <span
-                        className="font-bold"
-                        style={{ color: 'var(--present)' }}
-                      >
-                        {s.avgMileage > 0 ? formatMileage(s.avgMileage) : '—'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <span
-                    className="px-2.5 py-1 rounded-full text-[10px] font-bold"
-                    style={{ backgroundColor: badge.bg, color: badge.fg }}
-                  >
-                    {badge.label}
-                  </span>
+            <div className="summary">
+              {statuses.map(({ value, label, tone }) => (
+                <button key={value} style={{ '--tone': 'var(--' + tone + ')' } as React.CSSProperties} aria-pressed={filter === value}
+                  onClick={() => setFilter(filter === value ? undefined : value)}>
+                  <strong>{vehicles.filter(v => v.status === value).length}</strong>
+                  <small>{label}</small>
                 </button>
-              );
-            })}
+              ))}
+            </div>
+          </div>}
+          {sections.quickActions && <div className="actions">
+            <button onClick={onQuickTrip}><Plus />Log trip</button>
+            <button onClick={() => onOpenManage('tyre')}><ScanLine />Inspect tyres</button>
+          </div>}
+          <div className="overview">
+            {(sections.needsAction || showAllActions) && <section id="fleet-alerts">
+              <div className="split gap"><h3>Needs attention</h3>
+                <button className="link" onClick={() => setShowAllActions(!showAllActions)}>
+                  {showAllActions ? 'Show less' : actionItems.length + ' alerts'} <ArrowUpRight />
+                </button>
+              </div>
+              {!actionItems.length && <div className="box"><p className="empty">All clear</p></div>}
+              {shownActions.map(item => (
+                <button className="reminder" key={item.id} onClick={item.onClick}>
+                  <span className="tile">{item.id.startsWith('act-tire') ? <Disc3 /> : item.id.startsWith('act-oil') ? <Droplets /> : <Fuel />}</span>
+                  <span className="grow"><b>{item.title}</b><small>{item.subtitle}</small></span>
+                  <ChevronRight />
+                </button>
+              ))}
+            </section>}
+            {(sections.fleetLorries || filter) && <section>
+              <div className="fleetTitle"><h3>{filter ? statuses.find(s => s.value === filter)?.label : 'My fleet'}</h3>
+                {filter ? <button className="link" onClick={() => setFilter(undefined)}>View all</button>
+                  : <small>{fleet.length} {fleet.length === 1 ? 'lorry' : 'lorries'}</small>}
+              </div>
+              <div className="box lineup">
+                {!fleet.length && <p className="empty">No lorries in this view</p>}
+                {fleet.map(({ vehicle }) => {
+                  const info = statuses.find(s => s.value === vehicle.status);
+                  return <button className="item" key={vehicle.id} onClick={() => {
+                    onSelectVehicle(vehicle.id);
+                    onOpenManage('tyre');
+                  }}>
+                    <span className="plate">{getWheelConfigMeta(vehicle.wheel_config).badge}</span>
+                    <span className="grow"><b>{vehicle.reg_number}</b><small>{formatKm(vehicle.current_odometer)}</small></span>
+                    <span className="badge" style={{ '--tone': 'var(--' + info?.tone + ')' } as React.CSSProperties}>{info?.label}</span>
+                    <ChevronRight />
+                  </button>;
+                })}
+              </div>
+            </section>}
           </div>
+          {sections.lastHandover && lastTrip && <>
+            <div className="fleetTitle"><h3>Last handover</h3></div>
+            <div className="box"><button className="item" onClick={() => onOpenLastTrip ? onOpenLastTrip(lastTrip) : onOpenTrips()}>
+              <Route /><span className="grow"><b>{lastTrip.route}</b><small>{lastTripVeh?.reg_number} · {lastTripDriver?.name}</small></span>
+              {formatMileage(lastTrip.avg_mileage)}<ChevronRight />
+            </button></div>
+          </>}
         </div>
-      )}
-
-      {/* 4. Needs Action */}
-      {sections.needsAction && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between px-1">
-            <h2
-              className="text-base font-extrabold"
-              style={{ color: 'var(--ink)' }}
-            >
-              Needs action
-            </h2>
-            {actionItems.length > TOP_ACTIONS && (
-              <button
-                type="button"
-                onClick={() => setShowAllActions((v) => !v)}
-                className="text-xs font-bold cursor-pointer"
-                style={{ color: 'var(--accent-strong)' }}
-              >
-                {showAllActions ? 'Show less' : `See all ${actionItems.length} ›`}
-              </button>
-            )}
-          </div>
-
-          {actionItems.length === 0 ? (
-            <div className="rounded-[22px] p-4 liquid-glass flex items-center gap-3">
-              <CheckCircle2
-                className="w-5 h-5 shrink-0"
-                style={{ color: 'var(--present)' }}
-              />
-              <span className="text-xs font-medium" style={{ color: 'var(--ink)' }}>
-                All clear — no overdue tyres, oil services, or mileage alerts.
-              </span>
-            </div>
-          ) : (
-            <div
-              className="rounded-[22px] liquid-glass divide-y overflow-hidden"
-              style={{ borderColor: 'var(--line)' }}
-            >
-              {shownActions.map((act) => {
-                const isDanger = act.severity === 'danger';
-                return (
-                  <button
-                    key={act.id}
-                    type="button"
-                    onClick={act.onClick}
-                    className="w-full flex items-center justify-between gap-3 p-3.5 text-left cursor-pointer hover:opacity-85"
-                  >
-                    <div className="min-w-0">
-                      <div
-                        className="text-xs font-bold truncate"
-                        style={{ color: 'var(--ink)' }}
-                      >
-                        {act.title}
-                      </div>
-                      <div
-                        className="text-[11px] font-mono-tabular truncate mt-0.5"
-                        style={{ color: 'var(--ink-muted)' }}
-                      >
-                        {act.subtitle}
-                      </div>
-                    </div>
-
-                    <span
-                      className="px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0"
-                      style={{
-                        backgroundColor: isDanger
-                          ? 'var(--absent-soft)'
-                          : 'var(--half-soft)',
-                        color: isDanger ? 'var(--absent)' : 'var(--half)',
-                      }}
-                    >
-                      {act.badge}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 5. Last Handover Strip */}
-      {sections.lastHandover && lastTrip && (
-        <button
-          type="button"
-          onClick={() =>
-            onOpenLastTrip ? onOpenLastTrip(lastTrip) : onOpenTrips()
-          }
-          className="w-full rounded-[20px] p-3.5 liquid-glass flex items-center justify-between text-left cursor-pointer hover:opacity-90"
-        >
-          <div className="min-w-0">
-            <div
-              className="text-[10px] font-bold uppercase tracking-wider"
-              style={{ color: 'var(--ink-muted)' }}
-            >
-              Last Handover
-            </div>
-            <div
-              className="text-xs font-bold truncate mt-0.5"
-              style={{ color: 'var(--ink)' }}
-            >
-              {lastTripVeh?.reg_number ?? 'Lorry'} ·{' '}
-              {lastTripDriver?.name ?? 'Driver'} ·{' '}
-              <span style={{ color: 'var(--present)' }}>
-                {formatMileage(lastTrip.avg_mileage)}
-              </span>
-            </div>
-          </div>
-          <ChevronRight
-            className="w-4 h-4 shrink-0"
-            style={{ color: 'var(--accent-strong)' }}
-          />
-        </button>
-      )}
+      </div>
     </div>
   );
 };

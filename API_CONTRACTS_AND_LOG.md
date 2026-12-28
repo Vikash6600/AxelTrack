@@ -29,7 +29,7 @@ Runs directly on Node.js (`>= 20`) with zero external dependencies (`npm --prefi
 ### C. Web & Mobile Local-First Sync Adapters (`src/api/` & `mobile/src/api/`)
 - Web: [src/api/fleetApi.ts](file:///d:/Projects/Truck/src/api/fleetApi.ts), wired into [src/store/useFleetStore.tsx](file:///d:/Projects/Truck/src/store/useFleetStore.tsx), [src/store/homeSectionsStore.ts](file:///d:/Projects/Truck/src/store/homeSectionsStore.ts), and [src/store/useTheme.tsx](file:///d:/Projects/Truck/src/store/useTheme.tsx).
 - Mobile: [mobile/src/api/fleetApi.ts](file:///d:/Projects/Truck/mobile/src/api/fleetApi.ts), wired into [mobile/src/store/useFleetStore.tsx](file:///d:/Projects/Truck/mobile/src/store/useFleetStore.tsx), [mobile/src/store/homeSectionsStore.ts](file:///d:/Projects/Truck/mobile/src/store/homeSectionsStore.ts), and [mobile/src/ui/theme/ThemeProvider.tsx](file:///d:/Projects/Truck/mobile/src/ui/theme/ThemeProvider.tsx).
-- Behavior: Reads `VITE_API_URL` / `EXPO_PUBLIC_API_URL` (or stored runtime URL). When configured, flushes offline outbox mutations via `POST /api/sync/batch`, hydrates from `GET /api/fleet/snapshot`, and optimistically syncs every mutation with `Idempotency-Key`; when unconfigured or offline, operates cleanly offline without errors.
+- The clients persist edits in a scoped queue before sending them to the Node batch endpoint or Supabase. Pending edits prevent snapshot replacement. See [upgrade notes](FLEET_FIX_REPORT.md) for replay, migration and legacy cache handling.
 
 ---
 
@@ -91,7 +91,8 @@ Runs directly on Node.js (`>= 20`) with zero external dependencies (`npm --prefi
 | Action | Method & Path | Request Payload | Success Response & Downstream Side-Effects | Error Codes |
 | :--- | :--- | :--- | :--- | :--- |
 | List handover trips | `GET /api/trips` | Optional `?vehicle_id=&driver_id=&route_id=` | `200`: `{ ok: true, trips: Trip[] }` | — |
-| Log round-trip handover | `POST /api/trips/handover` | `{ vehicle_id, driver_id?, new_driver_name?, new_driver_phone?, route_id?, route, start_odo, end_odo, diesel_liters, completed_at, notes?, client_mutation_id? }` | `201` (`200` if `idempotent_replay: true`): Computes `distance_km = end_odo - start_odo` and `avg_mileage = distance_km / diesel_liters`, creates driver if inline, bumps `vehicle.current_odometer = max(current_odometer, end_odo)` & `active_route` so all tyres/oils advance automatically. | `400 INVALID_ODOMETER_RANGE`, `400 MUST_BE_POSITIVE`, `400 DRIVER_REQUIRED`, `404 VEHICLE_NOT_FOUND`, `404 DRIVER_NOT_FOUND` |
+| Log round-trip handover | `POST /api/trips/handover` | `{ trip_id?, vehicle_id, driver_id?, new_driver_name?, new_driver_phone?, route_id?, route, start_odo, end_odo, diesel_liters, completed_at, notes?, client_mutation_id? }` | `201` (`200` if `idempotent_replay: true`): Computes `distance_km = end_odo - start_odo` and `avg_mileage = distance_km / diesel_liters`, creates driver if inline, bumps `vehicle.current_odometer = max(current_odometer, end_odo)` & `active_route` so all tyres/oils advance automatically. | `400 INVALID_ODOMETER_RANGE`, `400 MUST_BE_POSITIVE`, `400 DRIVER_REQUIRED`, `404 VEHICLE_NOT_FOUND`, `404 DRIVER_NOT_FOUND` |
+| Correct completed trip | `PATCH /api/trips/:id` | `{ end_odo, diesel_liters, client_mutation_id? }` | `200` returns the updated trip and vehicle. The vehicle retains its highest recorded odometer. | `400 INVALID_ODOMETER_RANGE`, `404 TRIP_NOT_FOUND`, `409 TRIP_OVERLAP` |
 
 ---
 

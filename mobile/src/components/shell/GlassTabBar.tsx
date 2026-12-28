@@ -17,6 +17,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useShell } from '../../store/useShell';
 import { useAppTheme } from '../../ui/theme/ThemeProvider';
 import { fonts, space } from '../../ui/theme/theme';
 
@@ -46,6 +47,7 @@ export function GlassTabBar({
 }: BottomTabBarProps & { tabs: GlassTab[] }) {
   const { colors } = useAppTheme();
 
+  const {requestHome}=useShell();
   const visible = useMemo(
     () =>
       tabs
@@ -83,7 +85,7 @@ export function GlassTabBar({
     x.set(focusedIdx * w);
   };
 
-  const open = (idx: number) => {
+  const open = React.useCallback((idx: number) => {
     const route = visible[idx]?.route;
     if (!route) return;
     const isFocused = route.name === focusedName;
@@ -93,9 +95,10 @@ export function GlassTabBar({
       canPreventDefault: true,
     });
     if (!isFocused && !event.defaultPrevented) {
+      if(route.name==='index')requestHome();
       navigateToTab(route.key);
     }
-  };
+  }, [visible, focusedName, emitter, navigateToTab, requestHome]);
 
   const gesture = useMemo(() => {
     const slotAt = (px: number) => {
@@ -154,7 +157,7 @@ export function GlassTabBar({
       });
 
     return Gesture.Race(pan, tap);
-  }, [count, focusedName]);
+  }, [count, dragging, hover, lift, open, tabW, target, x]);
 
   const lensStyle = useAnimatedStyle(() => ({
     width: Math.max(0, tabW.value + LENS_BLEED * 2),

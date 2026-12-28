@@ -19,7 +19,7 @@ import { useAppTheme } from '../../ui/theme/ThemeProvider';
 import { radius, space } from '../../ui/theme/theme';
 import { getWheelConfigMeta } from '../../utils/axleLayouts';
 import {
-  formatIndianNumber,
+  formatLiters,
   formatKm,
   formatMileage,
   formatShortDate,
@@ -174,33 +174,26 @@ export default function InsightsScreen() {
     >
       <ScrollHeader caption="Namakkal Fleet" label="Insights" />
 
-      <View>
-        <Text style={[type.label, { color: colors.accent }]}>
-          FLEET INTELLIGENCE
-        </Text>
-        <Text style={[type.display, { marginTop: 2 }]}>
-          Insights &amp; Efficiency
-        </Text>
-      </View>
+      <Text style={type.display}>Fuel efficiency</Text>
 
       {/* Top 2x2 KPIs */}
       <View style={styles.grid2}>
         <Card style={styles.kpiCard}>
-          <Text style={type.caption}>Fleet Average</Text>
+          <Text style={type.caption}>Fleet mileage</Text>
           <Text style={[type.title, { color: colors.accent, marginTop: 4 }]}>
             {formatMileage(totals.avg)}
+          </Text>
+        </Card>
+        <Card style={styles.kpiCard}>
+          <Text style={type.caption}>Diesel filled</Text>
+          <Text style={[type.title, { marginTop: 4 }]}>
+            {formatLiters(totals.diesel)}
           </Text>
         </Card>
         <Card style={styles.kpiCard}>
           <Text style={type.caption}>Total Distance</Text>
           <Text style={[type.title, { marginTop: 4 }]}>
             {formatKm(totals.dist)}
-          </Text>
-        </Card>
-        <Card style={styles.kpiCard}>
-          <Text style={type.caption}>Total Diesel</Text>
-          <Text style={[type.title, { marginTop: 4 }]}>
-            {formatIndianNumber(totals.diesel)} L
           </Text>
         </Card>
         <Pressable

@@ -1,3 +1,4 @@
+import { registrationError } from '../../../mobile/src/utils/vehicleRegistration';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Truck, X } from 'lucide-react';
@@ -5,6 +6,7 @@ import type { Vehicle, WheelConfig } from '../../types/fleet';
 import { WHEEL_CONFIG_OPTIONS } from '../../utils/axleLayouts';
 
 interface VehicleConfigModalProps {
+  vehicles: Vehicle[];
   isOpen: boolean;
   mode: 'add' | 'edit';
   initialVehicle?: Vehicle;
@@ -20,6 +22,7 @@ interface VehicleConfigModalProps {
 }
 
 export const VehicleConfigModal: React.FC<VehicleConfigModalProps> = ({
+  vehicles,
   isOpen,
   mode,
   initialVehicle,
@@ -54,12 +57,17 @@ export const VehicleConfigModal: React.FC<VehicleConfigModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regNumber.trim()) {
-      setError('Registration number is required (e.g. TN 28 AB 4521).');
+    const issue = registrationError(regNumber, vehicles, initialVehicle?.id);
+    if (issue) {
+      setError(issue);
       return;
     }
-    const odoNum = Number(odometer);
-    if (!Number.isFinite(odoNum) || odoNum < 0) {
+    const odoNum = odometer.trim() ? Number(odometer) : NaN;
+    if (mode === 'edit' && initialVehicle && odoNum < initialVehicle.current_odometer) {
+      setError('The odometer cannot be lower than the current reading.');
+      return;
+    }
+    if (!Number.isSafeInteger(odoNum) || odoNum < 0) {
       setError('Enter a valid non-negative odometer reading.');
       return;
     }

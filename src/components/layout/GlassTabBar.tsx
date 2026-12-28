@@ -1,8 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { BarChart3, Fuel, LayoutGrid, Settings } from 'lucide-react';
+import { ChartNoAxesCombined, Route, House, SlidersHorizontal } from 'lucide-react';
 
 export type AppScreenTab =
+  | 'overview'
   | 'home'
   | 'manage'
   | 'trips_diesel'
@@ -30,23 +31,23 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = React.memo(({
     {
       id: 'home',
       label: 'Home',
-      icon: <LayoutGrid className="w-[18px] h-[18px]" />,
+      icon: <House className="w-[18px] h-[18px]" />,
     },
     {
       id: 'manage',
       label: 'Manage',
-      icon: <Settings className="w-[18px] h-[18px]" />,
+      icon: <SlidersHorizontal className="w-[18px] h-[18px]" />,
       badge: alertCount > 0 ? alertCount : undefined,
     },
     {
       id: 'trips_diesel',
       label: 'Trips',
-      icon: <Fuel className="w-[18px] h-[18px]" />,
+      icon: <Route className="w-[18px] h-[18px]" />,
     },
     {
       id: 'insights',
       label: 'Insights',
-      icon: <BarChart3 className="w-[18px] h-[18px]" />,
+      icon: <ChartNoAxesCombined className="w-[18px] h-[18px]" />,
     },
   ];
 

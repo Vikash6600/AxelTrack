@@ -6,6 +6,7 @@ import { TireReplacementModal } from './components/chassis/TireReplacementModal'
 import { DieselTripMasterPanel } from './components/dashboard/DieselTripMasterPanel';
 import { QuickOilModal } from './components/dashboard/QuickOilModal';
 import { QuickTripModal } from './components/dashboard/QuickTripModal';
+import { LogTripButton } from './components/dashboard/TripActionButton';
 import { TripDetailModal } from './components/dashboard/TripDetailModal';
 import { VehicleConfigModal } from './components/fleet/VehicleConfigModal';
 import { OilTrackerPanel } from './components/inspector/OilTrackerPanel';
@@ -27,7 +28,11 @@ import { MasterSettingsScreen } from './components/screens/MasterSettingsScreen'
 import { AuthGate } from './components/auth/AuthGate';
 import { FleetProvider, useFleetStore } from './store/useFleetStore';
 import { AuthProvider } from './store/useAuth';
-import { ThemeProvider } from './store/useTheme';
+import FleetDesign from '../mobile/src/v21/FleetDesign';
+import { useAuth } from './store/useAuth';
+import { sync } from './api/fleetApi';
+import { useHomeSections } from './store/homeSectionsStore';
+import { ThemeProvider, useAppTheme } from './store/useTheme';
 import type { TirePosition, Trip } from './types/fleet';
 import {
   formatTirePositionName,
@@ -35,21 +40,6 @@ import {
 } from './utils/axleLayouts';
 import { formatKm } from './utils/format';
 import { computeVehicleFleetSummary } from './utils/telemetry';
-
-function getGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-function formatTodayLabel(): string {
-  return new Date().toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-  });
-}
 
 function useIsMobileLayout(): boolean {
   const [isMobile, setIsMobile] = useState(() =>
@@ -82,13 +72,22 @@ const FleetWorkspace: React.FC = () => {
     logOilService,
     updateOilInterval,
     logTrip,
+    updateTrip,
+    canEditTrips,
     resetDemoData,
   } = useFleetStore();
 
   const isMobile = useIsMobileLayout();
+  const { scheme, toggleScheme } = useAppTheme();
+  const { membership, status: authStatus } = useAuth();
+  const { sections } = useHomeSections();
+  const status = React.useSyncExternalStore(sync.subscribe, sync.status, sync.status);
+  const [launch, setLaunch] = useState<'Home' | 'Manage'>('Manage');
+  const [session, setSession] = useState(0);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<AppScreenTab>('home');
+  useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
   const [manageSubTab, setManageSubTab] = useState<'tyre' | 'oil'>('tyre');
   const [masterSubTab, setMasterSubTab] = useState<MasterTab>('lorries');
 
@@ -107,8 +106,7 @@ const FleetWorkspace: React.FC = () => {
   const [vehicleModalMode, setVehicleModalMode] = useState<
     'add' | 'edit' | null
   >(null);
-  const [selectedTripForDetail, setSelectedTripForDetail] =
-    useState<Trip | null>(null);
+  const [tripPreview, setTripPreview] = useState<{ id: string; justCompleted: boolean } | null>(null);
   const [justReplacedIds, setJustReplacedIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -129,22 +127,6 @@ const FleetWorkspace: React.FC = () => {
     state.trips,
   ]);
 
-  const fleetDieselStats = useMemo(() => {
-    const totalDist = state.trips.reduce(
-      (s, t) => s + Math.max(0, t.distance_km),
-      0
-    );
-    const totalDiesel = state.trips.reduce(
-      (s, t) => s + Math.max(0, t.diesel_liters),
-      0
-    );
-    return {
-      totalDistanceKm: totalDist,
-      totalDieselLiters: totalDiesel,
-      avgMileage: totalDiesel > 0 ? totalDist / totalDiesel : 0,
-    };
-  }, [state.trips]);
-
   const selectedVehicle = useMemo(
     () =>
       state.vehicles.find((v) => v.id === selectedVehicleId) ??
@@ -152,12 +134,7 @@ const FleetWorkspace: React.FC = () => {
     [state.vehicles, selectedVehicleId]
   );
 
-  const selectedSummary = useMemo(
-    () =>
-      fleetSummaries.find((s) => s.vehicle.id === selectedVehicle?.id) ??
-      fleetSummaries[0],
-    [fleetSummaries, selectedVehicle]
-  );
+
 
   const vehicleTires = useMemo(
     () =>
@@ -261,6 +238,10 @@ const FleetWorkspace: React.FC = () => {
       if (target.tab === 'manage' && target.manageSub) {
         setManageSubTab(target.manageSub);
       }
+      if (target.tab === 'home') {
+        setLaunch('Home');
+        setSession(n => n + 1);
+      }
       setActiveTab(target.tab);
     } else if (target.kind === 'master') {
       setMasterSubTab(target.section);
@@ -283,6 +264,12 @@ const FleetWorkspace: React.FC = () => {
         )
       : 'Tire Telemetry';
 
+  const openLogTrip = () => {
+    if (selectedVehicle) setQuickTripOpen(true);
+    else setVehicleModalMode('add');
+  };
+  const openTripPreview = (trip: Trip) => setTripPreview({ id: trip.id, justCompleted: false });
+  const selectedTripForDetail = state.trips.find((trip) => trip.id === tripPreview?.id);
   const tripDetailVehicle = selectedTripForDetail
     ? state.vehicles.find((v) => v.id === selectedTripForDetail.vehicle_id)
     : undefined;
@@ -290,19 +277,12 @@ const FleetWorkspace: React.FC = () => {
     ? state.drivers.find((d) => d.id === selectedTripForDetail.driver_id)
     : undefined;
 
-  const headerCaption =
-    activeTab === 'home'
-      ? formatTodayLabel()
-      : activeTab === 'manage' && selectedVehicle
-      ? formatKm(selectedVehicle.current_odometer)
-      : 'AxlePulse Fleet';
-
-  const headerLabel =
-    activeTab === 'home'
-      ? getGreeting()
-      : activeTab === 'manage' && selectedVehicle && wheelMeta
-      ? `${selectedVehicle.reg_number} · ${wheelMeta.badge}`
-      : 'AxlePulse';
+  const headerCaption = activeTab === 'manage' && selectedVehicle
+    ? formatKm(selectedVehicle.current_odometer)
+    : 'Fleet overview';
+  const headerLabel = activeTab === 'manage' && selectedVehicle && wheelMeta
+    ? selectedVehicle.reg_number + ' · ' + wheelMeta.badge
+    : '';
 
   const drawerActiveKey =
     activeTab === 'manage'
@@ -312,17 +292,45 @@ const FleetWorkspace: React.FC = () => {
       : activeTab;
 
   return (
-    <div className="min-h-screen flex flex-col app-mesh-bg pb-28">
+    <div className={activeTab === 'home' ? '' : 'min-h-screen flex flex-col app-mesh-bg pb-28'}>
       <SideMenuDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         activeKey={drawerActiveKey}
-        tireAlerts={selectedSummary?.tireAlerts ?? 0}
-        oilAlerts={selectedSummary?.oilAlerts ?? 0}
+        tireAlerts={fleetSummaries.reduce((n, item) => n + item.tireAlerts, 0)}
+        oilAlerts={fleetSummaries.reduce((n, item) => n + item.oilAlerts, 0)}
         onNavigate={handleDrawerNav}
       />
 
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-5 space-y-4">
+      {activeTab === 'home' ? (
+        <FleetDesign
+          key={session}
+          initial={launch}
+          selected={selectedVehicle?.id ?? ''}
+          state={state}
+          sections={sections}
+          scheme={scheme}
+          demo={authStatus === 'offlineDemo'}
+          organization={membership?.orgName || (authStatus === 'offlineDemo' ? 'Namakkal Bulk Logistics' : 'Fleet overview')}
+          status={status || ''}
+          canEdit={canEditTrips}
+          save={async (input, id) => id ? updateTrip(id, {end_odo: input.end_odo, diesel_liters: input.diesel_liters}) : logTrip(input)}
+          command={async (action, id, tireId, pair) => {
+            if (id) handleSelectVehicle(id);
+            if (action === 'theme') toggleScheme();
+            if (action === 'menu') setDrawerOpen(true);
+            if (action === 'retry') sync.retry();
+            if (action === 'add') setVehicleModalMode('add');
+            if (action === 'advancedTrip') openLogTrip();
+            if (action === 'tyre' || action === 'oil') {
+              const tire = state.tire_positions.find(t => t.id === tireId);
+              setPairMode(pair ?? true);
+              handleOpenManage(action, tire);
+              if (tire && isMobile) setMobileSheetOpen(true);
+            }
+          }}
+        />
+      ) : <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-5 space-y-4">
         {/* Scrollable top row inside main canvas (scrolls cleanly away with content) */}
         <ScrollHeader
           caption={headerCaption}
@@ -332,7 +340,7 @@ const FleetWorkspace: React.FC = () => {
 
         <AnimatePresence mode="wait">
           {/* SCREEN 1: TRUCK AT GLANCE HOME */}
-          {activeTab === 'home' && (
+          {activeTab === 'overview' && (
             <motion.div
               key="screen-home"
               initial={{ opacity: 0, y: 8 }}
@@ -348,15 +356,12 @@ const FleetWorkspace: React.FC = () => {
                 oils={state.oil_services}
                 trips={state.trips}
                 routes={state.routes}
-                fleetAvgMileage={fleetDieselStats.avgMileage}
-                fleetTotalDieselLiters={fleetDieselStats.totalDieselLiters}
-                fleetTotalDistanceKm={fleetDieselStats.totalDistanceKm}
+                onOpenMenu={() => setDrawerOpen(true)}
                 onSelectVehicle={handleSelectVehicle}
                 onOpenManage={handleOpenManage}
-                onOpenInsights={() => setActiveTab('insights')}
                 onOpenTrips={() => setActiveTab('trips_diesel')}
-                onOpenLastTrip={(trip) => setSelectedTripForDetail(trip)}
-                onQuickTrip={() => setQuickTripOpen(true)}
+                onOpenLastTrip={openTripPreview}
+                onQuickTrip={openLogTrip}
               />
             </motion.div>
           )}
@@ -396,7 +401,7 @@ const FleetWorkspace: React.FC = () => {
                       className="text-2xl sm:text-3xl font-extrabold tracking-tight"
                       style={{ color: 'var(--ink)' }}
                     >
-                      Management
+                      Manage lorry
                     </h1>
                     <div className="flex items-center gap-2">
                       <div className="flex items-center gap-1.5 overflow-x-auto">
@@ -436,6 +441,7 @@ const FleetWorkspace: React.FC = () => {
                         <SlidersHorizontal className="w-4 h-4" />
                       </button>
                     </div>
+                    <LogTripButton onClick={openLogTrip} />
                   </div>
 
                   {/* Separate Tyre Management vs Oil & Grease Switcher */}
@@ -454,7 +460,7 @@ const FleetWorkspace: React.FC = () => {
                       }}
                     >
                       <Disc className="w-4 h-4" />
-                      Tyre Management
+                      Tyres
                     </button>
                     <button
                       type="button"
@@ -539,7 +545,7 @@ const FleetWorkspace: React.FC = () => {
                 routes={state.routes}
                 trips={state.trips}
                 tireHistory={state.tire_history}
-                onSelectTrip={setSelectedTripForDetail}
+                onSelectTrip={openTripPreview}
                 onSelectVehicle={(id) => {
                   handleSelectVehicle(id);
                   handleOpenManage('tyre');
@@ -563,8 +569,8 @@ const FleetWorkspace: React.FC = () => {
                 routes={state.routes}
                 trips={state.trips}
                 selectedVehicleId={selectedVehicle?.id ?? ''}
-                onSelectTrip={setSelectedTripForDetail}
-                onOpenQuickTrip={() => setQuickTripOpen(true)}
+                onSelectTrip={openTripPreview}
+                onOpenQuickTrip={openLogTrip}
               />
             </motion.div>
           )}
@@ -612,7 +618,7 @@ const FleetWorkspace: React.FC = () => {
               transition={{ duration: 0.2 }}
             >
               <MasterSettingsScreen
-                onBackHome={() => setActiveTab('home')}
+                onBackHome={() => {setLaunch('Home');setActiveTab('home');}}
                 onResetDemo={() => {
                   resetDemoData();
                   setSelectedAnchorTireId(null);
@@ -622,16 +628,15 @@ const FleetWorkspace: React.FC = () => {
             </motion.div>
           )}
         </AnimatePresence>
-      </main>
+      </main>}
 
       {/* 4-Tab Floating GlassTabBar */}
-      {!(isMobile && mobileSheetOpen) && (
+      {activeTab !== 'home' && !(isMobile && mobileSheetOpen) && (
         <GlassTabBar
           activeTab={activeTab}
-          onChangeTab={(tab) => setActiveTab(tab)}
+          onChangeTab={tab => { setLaunch('Home'); setActiveTab(tab); }}
           alertCount={
-            (selectedSummary?.tireAlerts ?? 0) +
-            (selectedSummary?.oilAlerts ?? 0)
+            fleetSummaries.reduce((n, item) => n + item.tireAlerts + item.oilAlerts, 0)
           }
         />
       )}
@@ -673,6 +678,10 @@ const FleetWorkspace: React.FC = () => {
           routes={state.routes}
           onClose={() => setQuickTripOpen(false)}
           onLogTrip={logTrip}
+          onCompleted={(trip) => {
+            setQuickTripOpen(false);
+            setTripPreview({ id: trip.id, justCompleted: true });
+          }}
         />
       )}
 
@@ -699,6 +708,7 @@ const FleetWorkspace: React.FC = () => {
 
       {vehicleModalMode && (
         <VehicleConfigModal
+          vehicles={state.vehicles}
           isOpen={true}
           mode={vehicleModalMode}
           initialVehicle={
@@ -721,11 +731,17 @@ const FleetWorkspace: React.FC = () => {
 
       {selectedTripForDetail && (
         <TripDetailModal
+          key={selectedTripForDetail.id}
           trip={selectedTripForDetail}
           vehicle={tripDetailVehicle}
           driver={tripDetailDriver}
           routes={state.routes}
-          onClose={() => setSelectedTripForDetail(null)}
+          onClose={() => setTripPreview(null)}
+          onDone={() => {
+            setTripPreview(null);
+            if (tripPreview?.justCompleted) setActiveTab('trips_diesel');
+          }}
+          onUpdate={canEditTrips ? (values) => updateTrip(selectedTripForDetail.id, values) : undefined}
         />
       )}
     </div>
