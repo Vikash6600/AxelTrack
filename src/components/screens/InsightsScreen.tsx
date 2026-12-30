@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Award,
-  BarChart3,
   Disc,
   Fuel,
   Route,
@@ -197,18 +196,11 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div
-            className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5"
-            style={{ color: 'var(--accent)' }}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            Fleet Intelligence
-          </div>
           <h1
             className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5"
             style={{ color: 'var(--ink)' }}
           >
-            Insights &amp; Efficiency
+            Fuel efficiency
           </h1>
         </div>
         <div
@@ -221,12 +213,12 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
 
       {/* Top Hero Insights Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl p-4 liquid-glass">
+        <div className="rounded-3xl p-4 liquid-glass">
           <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
-            Fleet Fuel Average
+            Fleet mileage
           </div>
           <div
-            className="text-2xl font-extrabold font-mono-tabular mt-1"
+            className="text-lg sm:text-xl font-bold mt-1"
             style={{ color: 'var(--accent)' }}
           >
             {formatMileage(fleetTotals.avg)}
@@ -236,27 +228,12 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl p-4 liquid-glass">
+        <div className="rounded-3xl p-4 liquid-glass">
           <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
-            Total Distance Logged
+            Diesel filled
           </div>
           <div
-            className="text-2xl font-extrabold font-mono-tabular mt-1"
-            style={{ color: 'var(--ink)' }}
-          >
-            {formatKm(fleetTotals.dist)}
-          </div>
-          <div className="text-[11px] font-mono-tabular mt-1" style={{ color: 'var(--ink-muted)' }}>
-            {trips.length} completed handovers
-          </div>
-        </div>
-
-        <div className="rounded-2xl p-4 liquid-glass">
-          <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
-            Total Diesel Filled
-          </div>
-          <div
-            className="text-2xl font-extrabold font-mono-tabular mt-1"
+            className="text-lg sm:text-xl font-bold mt-1"
             style={{ color: 'var(--ink)' }}
           >
             {formatIndianNumber(fleetTotals.diesel)} L
@@ -266,12 +243,27 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           </div>
         </div>
 
+        <div className="rounded-3xl p-4 liquid-glass">
+          <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+            Total Distance Logged
+          </div>
+          <div
+            className="text-lg sm:text-xl font-bold mt-1"
+            style={{ color: 'var(--ink)' }}
+          >
+            {formatKm(fleetTotals.dist)}
+          </div>
+          <div className="text-[11px] font-mono-tabular mt-1" style={{ color: 'var(--ink-muted)' }}>
+            {trips.length} completed handovers
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={() =>
             fleetTotals.bestTruck && onSelectVehicle(fleetTotals.bestTruck.vehicle.id)
           }
-          className="rounded-2xl p-4 liquid-glass text-left cursor-pointer hover:opacity-90 transition-opacity"
+          className="rounded-3xl p-4 liquid-glass text-left cursor-pointer hover:opacity-90 transition-opacity"
         >
           <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
             Most Efficient Lorry
@@ -481,7 +473,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
                   : '—'}
               </div>
               <div className="text-[10px] mt-0.5" style={{ color: 'var(--ink-faint)' }}>
-                From {tireDurability.origCount} archived tires
+                From {tireDurability.origCount} archived {tireDurability.origCount === 1 ? 'tire' : 'tires'}
               </div>
             </div>
 
@@ -504,7 +496,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
                   : '—'}
               </div>
               <div className="text-[10px] mt-0.5" style={{ color: 'var(--ink-faint)' }}>
-                From {tireDurability.retrCount} archived tires
+                From {tireDurability.retrCount} archived {tireDurability.retrCount === 1 ? 'tire' : 'tires'}
               </div>
             </div>
           </div>
@@ -568,7 +560,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
                       style={{ color: 'var(--ink-muted)' }}
                     >
                       Target {formatMileage(rs.route.target_mileage_kml)} ·{' '}
-                      {rs.tripCount} trips
+                      {rs.tripCount} {rs.tripCount === 1 ? 'trip' : 'trips'}
                     </div>
                   </div>
                   <div className="text-right shrink-0">

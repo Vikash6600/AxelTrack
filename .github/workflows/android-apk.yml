@@ -1,0 +1,106 @@
+name: AxlePulse Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  source:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+    steps:
+      - name: Identify dev promotions to main
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          # PR metadata also covers squash and rebase merges.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")
+          if jq -e 'any(.[]; .merged_at != null and .base.ref == "main" and
+              .head.ref == "dev" and .head.repo.full_name == env.GITHUB_REPOSITORY and
+              .merge_commit_sha == env.GITHUB_SHA)' <<< "$prs" >/dev/null; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Also allow direct fast-forwards and local merges of the current dev tip.
+          dev=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)
+          second=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[1].sha // ""')
+          if [[ -n "$dev" && ( "$dev" == "$GITHUB_SHA" || "$dev" == "$second" ) ]]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping main update unrelated to dev."
+          fi
+
+  apk:
+    needs: source
+    if: needs.source.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check required credentials
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+        run: |
+          : "${EXPO_TOKEN:?Set EXPO_TOKEN in Actions secrets}"
+          : "${MAIL_PASSWORD:?Set MAIL_PASSWORD in Actions secrets}"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Build preview APK and validate download link
+        id: build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -eo pipefail
+          result="$RUNNER_TEMP/eas-build.json"
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > "$result"
+          url=$(jq -er '(if type == "array" then .[0] else . end)
+            | select(.status == "FINISHED") | .artifacts.buildUrl
+            | select(type == "string" and startswith("https://") and (test("[[:space:]]") | not))' "$result")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Email APK download link
+        env:
+          APK_URL: ${{ steps.build.outputs.url }}
+          SENDER: ${{ secrets.MAIL_USERNAME || 'vikashkrishna3@gmail.com' }}
+          RECIPIENTS: ${{ secrets.NOTIFY_EMAIL || secrets.MAIL_USERNAME || 'vikashkrishna3@gmail.com' }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, smtplib, ssl
+          from email.message import EmailMessage
+          env = os.environ
+          msg = EmailMessage()
+          msg["From"] = f"AxlePulse Builds <{env['SENDER']}>"
+          msg["To"] = env["RECIPIENTS"]
+          msg["Subject"] = f"AxlePulse Android APK ready | main {env['GITHUB_SHA'][:8]}"
+          run = f"{env['GITHUB_SERVER_URL']}/{env['GITHUB_REPOSITORY']}/actions/runs/{env['GITHUB_RUN_ID']}"
+          msg.set_content(f"Download the AxlePulse preview APK\n{env['APK_URL']}\n\nBuild details\n{run}\n")
+          with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30, context=ssl.create_default_context()) as smtp:
+              smtp.login(env["SENDER"], env["MAIL_PASSWORD"])
+              if smtp.send_message(msg):
+                  raise RuntimeError("Gmail rejected one or more recipients")
+          PY

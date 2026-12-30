@@ -3,19 +3,32 @@ import { motion } from 'framer-motion';
 import {
   Check,
   Edit3,
+  History,
   Plus,
   Route,
+  Search,
   Trash2,
   Truck,
   UserCheck,
   X,
 } from 'lucide-react';
-import type { Driver, RouteMaster, Trip } from '../../types/fleet';
-import { getWheelConfigMeta } from '../../utils/axleLayouts';
+import type {
+  Driver,
+  RouteMaster,
+  TireHistoryRecord,
+  TirePosition,
+  Trip,
+  Vehicle,
+} from '../../types/fleet';
+import {
+  formatTirePositionName,
+  getWheelConfigMeta,
+} from '../../utils/axleLayouts';
 import {
   formatIndianNumber,
   formatKm,
   formatMileage,
+  formatShortDate,
 } from '../../utils/format';
 import {
   computeDriverStats,
@@ -23,12 +36,17 @@ import {
   type VehicleFleetSummary,
 } from '../../utils/telemetry';
 
-type MasterTab = 'routes' | 'drivers' | 'lorries';
+export type MasterTab = 'routes' | 'drivers' | 'lorries' | 'history';
 
 interface MastersPanelProps {
   routes: RouteMaster[];
   drivers: Driver[];
   trips: Trip[];
+  vehicles?: Vehicle[];
+  tirePositions?: TirePosition[];
+  tireHistory?: TireHistoryRecord[];
+  activeSubTab?: MasterTab;
+  onSubTabChange?: (tab: MasterTab) => void;
   summaries: VehicleFleetSummary[];
   onAddRoute: (input: {
     name: string;
@@ -57,6 +75,11 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   routes,
   drivers,
   trips,
+  vehicles = [],
+  tirePositions = [],
+  tireHistory = [],
+  activeSubTab,
+  onSubTabChange,
   summaries,
   onAddRoute,
   onUpdateRoute,
@@ -66,7 +89,12 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   onSelectVehicle,
   onAddVehicle,
 }) => {
-  const [subTab, setSubTab] = useState<MasterTab>('routes');
+  const [internalSubTab, setInternalSubTab] = useState<MasterTab>('lorries');
+  const subTab = activeSubTab ?? internalSubTab;
+  const setSubTab = (t: MasterTab) => {
+    setInternalSubTab(t);
+    onSubTabChange?.(t);
+  };
 
   const [editingRouteId, setEditingRouteId] = useState<string | null>(null);
   const [routeName, setRouteName] = useState('');
@@ -78,6 +106,25 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('+91 ');
   const [showDriverForm, setShowDriverForm] = useState(false);
+
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyVehicleFilter, setHistoryVehicleFilter] = useState('all');
+
+  const filteredTireHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return tireHistory.filter((h) => {
+      if (historyVehicleFilter !== 'all' && h.vehicle_id !== historyVehicleFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const veh = vehicles.find((v) => v.id === h.vehicle_id);
+      return (
+        h.brand.toLowerCase().includes(q) ||
+        h.tire_type.toLowerCase().includes(q) ||
+        (veh?.reg_number.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [tireHistory, historySearch, historyVehicleFilter, vehicles]);
 
   const routeStats = useMemo(
     () => computeRouteStats(routes, trips),
@@ -126,13 +173,10 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
   };
 
   const subTabs: Array<{ id: MasterTab; label: string; icon: React.ReactNode }> = [
-    { id: 'routes', label: 'Route Master', icon: <Route className="w-3.5 h-3.5" /> },
-    {
-      id: 'drivers',
-      label: 'Driver Master',
-      icon: <UserCheck className="w-3.5 h-3.5" />,
-    },
-    { id: 'lorries', label: 'Lorry Master', icon: <Truck className="w-3.5 h-3.5" /> },
+    { id: 'lorries', label: 'Lorries', icon: <Truck className="w-3.5 h-3.5" /> },
+    { id: 'routes', label: 'Routes', icon: <Route className="w-3.5 h-3.5" /> },
+    { id: 'drivers', label: 'Drivers', icon: <UserCheck className="w-3.5 h-3.5" /> },
+    { id: 'history', label: 'Tyre History', icon: <History className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -145,14 +189,13 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
           Fleet Master Registers
         </h1>
         <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-          Standardize round-trip routes, target km/L benchmarks, drivers &amp;
-          lorries
+          Lorries, routes, target km/L benchmarks, drivers &amp; tyre history
         </p>
       </div>
 
       {/* Sub-navigation with layoutId glass pill */}
       <div
-        className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl border"
+        className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl border"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--line)',
@@ -376,7 +419,7 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
                   }}
                 >
                   <span>
-                    {rs.tripCount} trips ·{' '}
+                    {rs.tripCount} {rs.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
                     {formatIndianNumber(rs.totalDieselLiters)} L used
                   </span>
                   <span>
@@ -652,6 +695,109 @@ const MastersPanelComponent: React.FC<MastersPanelProps> = ({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* 4. TYRE HISTORY ARCHIVE */}
+      {subTab === 'history' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="text-xs font-bold uppercase tracking-wider"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              Removed Tyres Archive ({filteredTireHistory.length})
+            </span>
+
+            {tireHistory.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--line)',
+                  }}
+                >
+                  <Search className="w-3.5 h-3.5" style={{ color: 'var(--ink-muted)' }} />
+                  <input
+                    type="text"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    placeholder="Search brand, type, lorry..."
+                    aria-label="Search removed tyres"
+                    className="bg-transparent outline-none text-xs w-36 sm:w-44"
+                    style={{ color: 'var(--ink)' }}
+                  />
+                </div>
+                <select
+                  value={historyVehicleFilter}
+                  onChange={(e) => setHistoryVehicleFilter(e.target.value)}
+                  aria-label="Filter tyre history by lorry"
+                  className="px-2.5 py-1.5 rounded-xl border text-xs font-semibold outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--line)',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  <option value="all">All Lorries</option>
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.reg_number}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {filteredTireHistory.length === 0 ? (
+            <div className="p-5 rounded-2xl liquid-glass text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {tireHistory.length === 0
+                ? 'No removed tyres archived yet.'
+                : 'No removed tyres match the current filter.'}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredTireHistory.map((h) => {
+                const veh = vehicles.find((v) => v.id === h.vehicle_id);
+                const pos = tirePositions.find((t) => t.id === h.position_id);
+                const posLabel =
+                  veh && pos
+                    ? formatTirePositionName(veh.wheel_config, pos, false)
+                    : h.position_id;
+                return (
+                  <div
+                    key={h.id}
+                    className="p-4 rounded-2xl liquid-glass flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold font-mono-tabular" style={{ color: 'var(--ink)' }}>
+                          {veh?.reg_number ?? 'Lorry'} · {h.brand}
+                        </span>
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-strong)',
+                          }}
+                        >
+                          {h.tire_type}
+                        </span>
+                      </div>
+                      <div className="text-[11px] mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+                        {posLabel} · Removed {formatShortDate(h.removed_date)} ({formatKm(h.fitted_odo)} → {formatKm(h.removed_odo)})
+                      </div>
+                    </div>
+                    <div className="text-xs font-bold font-mono-tabular" style={{ color: 'var(--present)' }}>
+                      {formatKm(h.total_km_run)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

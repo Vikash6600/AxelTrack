@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
+import { Disc, Droplets, SlidersHorizontal } from 'lucide-react';
 import { LorryChassisBay } from './components/chassis/LorryChassisBay';
 import { TireReplacementModal } from './components/chassis/TireReplacementModal';
 import { DieselTripMasterPanel } from './components/dashboard/DieselTripMasterPanel';
 import { QuickOilModal } from './components/dashboard/QuickOilModal';
 import { QuickTripModal } from './components/dashboard/QuickTripModal';
+import { LogTripButton } from './components/dashboard/TripActionButton';
 import { TripDetailModal } from './components/dashboard/TripDetailModal';
 import { VehicleConfigModal } from './components/fleet/VehicleConfigModal';
 import { OilTrackerPanel } from './components/inspector/OilTrackerPanel';
@@ -14,18 +16,30 @@ import {
   type AppScreenTab,
 } from './components/layout/GlassTabBar';
 import { MobileBottomSheet } from './components/layout/MobileBottomSheet';
-import { TopTelemetryBar } from './components/layout/TopTelemetryBar';
-import { MastersPanel } from './components/masters/MastersPanel';
+import { ScrollHeader } from './components/layout/ScrollHeader';
+import {
+  SideMenuDrawer,
+  type WebRouteTarget,
+} from './components/layout/SideMenuDrawer';
+import { MastersPanel, type MasterTab } from './components/masters/MastersPanel';
 import { HomeScreen } from './components/screens/HomeScreen';
 import { InsightsScreen } from './components/screens/InsightsScreen';
+import { MasterSettingsScreen } from './components/screens/MasterSettingsScreen';
+import { AuthGate } from './components/auth/AuthGate';
 import { FleetProvider, useFleetStore } from './store/useFleetStore';
-import { ThemeProvider } from './store/useTheme';
+import { AuthProvider } from './store/useAuth';
+import FleetDesign from '../mobile/src/v21/FleetDesign';
+import { useAuth } from './store/useAuth';
+import { sync } from './api/fleetApi';
+import { useHomeSections } from './store/homeSectionsStore';
+import { ThemeProvider, useAppTheme } from './store/useTheme';
 import type { TirePosition, Trip } from './types/fleet';
-import { formatTirePositionName } from './utils/axleLayouts';
 import {
-  computeTireTelemetry,
-  computeVehicleFleetSummary,
-} from './utils/telemetry';
+  formatTirePositionName,
+  getWheelConfigMeta,
+} from './utils/axleLayouts';
+import { formatKm } from './utils/format';
+import { computeVehicleFleetSummary } from './utils/telemetry';
 
 function useIsMobileLayout(): boolean {
   const [isMobile, setIsMobile] = useState(() =>
@@ -58,12 +72,25 @@ const FleetWorkspace: React.FC = () => {
     logOilService,
     updateOilInterval,
     logTrip,
+    updateTrip,
+    canEditTrips,
     resetDemoData,
   } = useFleetStore();
 
   const isMobile = useIsMobileLayout();
+  const { scheme, toggleScheme } = useAppTheme();
+  const { membership, status: authStatus } = useAuth();
+  const { sections } = useHomeSections();
+  const status = React.useSyncExternalStore(sync.subscribe, sync.status, sync.status);
+  const [launch, setLaunch] = useState<'Home' | 'Manage'>('Manage');
+  const [session, setSession] = useState(0);
 
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<AppScreenTab>('home');
+  useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
+  const [manageSubTab, setManageSubTab] = useState<'tyre' | 'oil'>('tyre');
+  const [masterSubTab, setMasterSubTab] = useState<MasterTab>('lorries');
+
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
     state.vehicles[0]?.id ?? ''
   );
@@ -79,8 +106,7 @@ const FleetWorkspace: React.FC = () => {
   const [vehicleModalMode, setVehicleModalMode] = useState<
     'add' | 'edit' | null
   >(null);
-  const [selectedTripForDetail, setSelectedTripForDetail] =
-    useState<Trip | null>(null);
+  const [tripPreview, setTripPreview] = useState<{ id: string; justCompleted: boolean } | null>(null);
   const [justReplacedIds, setJustReplacedIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -101,22 +127,6 @@ const FleetWorkspace: React.FC = () => {
     state.trips,
   ]);
 
-  const fleetDieselStats = useMemo(() => {
-    const totalDist = state.trips.reduce(
-      (s, t) => s + Math.max(0, t.distance_km),
-      0
-    );
-    const totalDiesel = state.trips.reduce(
-      (s, t) => s + Math.max(0, t.diesel_liters),
-      0
-    );
-    return {
-      totalDistanceKm: totalDist,
-      totalDieselLiters: totalDiesel,
-      avgMileage: totalDiesel > 0 ? totalDist / totalDiesel : 0,
-    };
-  }, [state.trips]);
-
   const selectedVehicle = useMemo(
     () =>
       state.vehicles.find((v) => v.id === selectedVehicleId) ??
@@ -124,12 +134,7 @@ const FleetWorkspace: React.FC = () => {
     [state.vehicles, selectedVehicleId]
   );
 
-  const selectedSummary = useMemo(
-    () =>
-      fleetSummaries.find((s) => s.vehicle.id === selectedVehicle?.id) ??
-      fleetSummaries[0],
-    [fleetSummaries, selectedVehicle]
-  );
+
 
   const vehicleTires = useMemo(
     () =>
@@ -191,33 +196,16 @@ const FleetWorkspace: React.FC = () => {
     setMobileSheetOpen(false);
   }, []);
 
-  const handleOpenChassis = useCallback((tire?: TirePosition) => {
-    setActiveTab('chassis');
-    if (tire) {
-      setSelectedAnchorTireId(tire.id);
-    }
-  }, []);
-
-  const handleQuickTireReplace = useCallback(() => {
-    if (!selectedVehicle || vehicleTires.length === 0) return;
-
-    if (selectedTires.length > 0) {
-      setReplaceModalOpen(true);
-      return;
-    }
-
-    const mostWorn = [...vehicleTires].sort(
-      (a, b) =>
-        computeTireTelemetry(b, selectedVehicle.current_odometer).percentUsed -
-        computeTireTelemetry(a, selectedVehicle.current_odometer).percentUsed
-    )[0];
-
-    if (mostWorn) {
-      setSelectedAnchorTireId(mostWorn.id);
-      setActiveTab('chassis');
-      setReplaceModalOpen(true);
-    }
-  }, [selectedVehicle, vehicleTires, selectedTires]);
+  const handleOpenManage = useCallback(
+    (sub: 'tyre' | 'oil', tire?: TirePosition) => {
+      setManageSubTab(sub);
+      setActiveTab('manage');
+      if (tire) {
+        setSelectedAnchorTireId(tire.id);
+      }
+    },
+    []
+  );
 
   const handleConfirmReplacement = useCallback(
     (payload: {
@@ -245,10 +233,30 @@ const FleetWorkspace: React.FC = () => {
     [selectedVehicle, selectedTires, replaceTires]
   );
 
-  if (!selectedVehicle) return null;
+  const handleDrawerNav = (target: WebRouteTarget) => {
+    if (target.kind === 'tab') {
+      if (target.tab === 'manage' && target.manageSub) {
+        setManageSubTab(target.manageSub);
+      }
+      if (target.tab === 'home') {
+        setLaunch('Home');
+        setSession(n => n + 1);
+      }
+      setActiveTab(target.tab);
+    } else if (target.kind === 'master') {
+      setMasterSubTab(target.section);
+      setActiveTab('masters');
+    } else if (target.kind === 'settings') {
+      setActiveTab('settings');
+    }
+  };
+
+  const wheelMeta = selectedVehicle
+    ? getWheelConfigMeta(selectedVehicle.wheel_config)
+    : null;
 
   const mobileSheetTitle =
-    selectedTires.length > 0
+    selectedVehicle && selectedTires.length > 0
       ? formatTirePositionName(
           selectedVehicle.wheel_config,
           selectedTires[0],
@@ -256,6 +264,12 @@ const FleetWorkspace: React.FC = () => {
         )
       : 'Tire Telemetry';
 
+  const openLogTrip = () => {
+    if (selectedVehicle) setQuickTripOpen(true);
+    else setVehicleModalMode('add');
+  };
+  const openTripPreview = (trip: Trip) => setTripPreview({ id: trip.id, justCompleted: false });
+  const selectedTripForDetail = state.trips.find((trip) => trip.id === tripPreview?.id);
   const tripDetailVehicle = selectedTripForDetail
     ? state.vehicles.find((v) => v.id === selectedTripForDetail.vehicle_id)
     : undefined;
@@ -263,26 +277,70 @@ const FleetWorkspace: React.FC = () => {
     ? state.drivers.find((d) => d.id === selectedTripForDetail.driver_id)
     : undefined;
 
+  const headerCaption = activeTab === 'manage' && selectedVehicle
+    ? formatKm(selectedVehicle.current_odometer)
+    : 'Fleet overview';
+  const headerLabel = activeTab === 'manage' && selectedVehicle && wheelMeta
+    ? selectedVehicle.reg_number + ' · ' + wheelMeta.badge
+    : '';
+
+  const drawerActiveKey =
+    activeTab === 'manage'
+      ? `manage-${manageSubTab}`
+      : activeTab === 'masters'
+      ? `master-${masterSubTab}`
+      : activeTab;
+
   return (
-    <div className="min-h-screen flex flex-col app-mesh-bg pb-28">
-      <TopTelemetryBar
-        vehicles={state.vehicles}
-        selectedVehicle={selectedVehicle}
-        tireAlertCount={selectedSummary?.tireAlerts ?? 0}
-        oilAlertCount={selectedSummary?.oilAlerts ?? 0}
-        onSelectVehicle={handleSelectVehicle}
-        onOpenEditVehicle={() => setVehicleModalMode('edit')}
-        onResetDemo={() => {
-          resetDemoData();
-          setSelectedAnchorTireId(null);
-          setMobileSheetOpen(false);
-        }}
+    <div className={activeTab === 'home' ? '' : 'min-h-screen flex flex-col app-mesh-bg pb-28'}>
+      <SideMenuDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        activeKey={drawerActiveKey}
+        tireAlerts={fleetSummaries.reduce((n, item) => n + item.tireAlerts, 0)}
+        oilAlerts={fleetSummaries.reduce((n, item) => n + item.oilAlerts, 0)}
+        onNavigate={handleDrawerNav}
       />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-5">
+      {activeTab === 'home' ? (
+        <FleetDesign
+          key={session}
+          initial={launch}
+          selected={selectedVehicle?.id ?? ''}
+          state={state}
+          sections={sections}
+          scheme={scheme}
+          demo={authStatus === 'offlineDemo'}
+          organization={membership?.orgName || (authStatus === 'offlineDemo' ? 'Namakkal Bulk Logistics' : 'Fleet overview')}
+          status={status || ''}
+          canEdit={canEditTrips}
+          save={async (input, id) => id ? updateTrip(id, {end_odo: input.end_odo, diesel_liters: input.diesel_liters}) : logTrip(input)}
+          command={async (action, id, tireId, pair) => {
+            if (id) handleSelectVehicle(id);
+            if (action === 'theme') toggleScheme();
+            if (action === 'menu') setDrawerOpen(true);
+            if (action === 'retry') sync.retry();
+            if (action === 'add') setVehicleModalMode('add');
+            if (action === 'advancedTrip') openLogTrip();
+            if (action === 'tyre' || action === 'oil') {
+              const tire = state.tire_positions.find(t => t.id === tireId);
+              setPairMode(pair ?? true);
+              handleOpenManage(action, tire);
+              if (tire && isMobile) setMobileSheetOpen(true);
+            }
+          }}
+        />
+      ) : <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-5 space-y-4">
+        {/* Scrollable top row inside main canvas (scrolls cleanly away with content) */}
+        <ScrollHeader
+          caption={headerCaption}
+          label={headerLabel}
+          onOpenMenu={() => setDrawerOpen(true)}
+        />
+
         <AnimatePresence mode="wait">
-          {/* SCREEN 1: BOREWISE-STYLE HOME */}
-          {activeTab === 'home' && (
+          {/* SCREEN 1: TRUCK AT GLANCE HOME */}
+          {activeTab === 'overview' && (
             <motion.div
               key="screen-home"
               initial={{ opacity: 0, y: 8 }}
@@ -292,77 +350,182 @@ const FleetWorkspace: React.FC = () => {
             >
               <HomeScreen
                 vehicles={state.vehicles}
+                drivers={state.drivers}
                 summaries={fleetSummaries}
-                selectedVehicle={selectedVehicle}
                 tires={state.tire_positions}
                 oils={state.oil_services}
                 trips={state.trips}
                 routes={state.routes}
-                fleetAvgMileage={fleetDieselStats.avgMileage}
-                fleetTotalDieselLiters={fleetDieselStats.totalDieselLiters}
-                fleetTotalDistanceKm={fleetDieselStats.totalDistanceKm}
+                onOpenMenu={() => setDrawerOpen(true)}
                 onSelectVehicle={handleSelectVehicle}
-                onOpenChassis={handleOpenChassis}
-                onOpenInsights={() => setActiveTab('insights')}
+                onOpenManage={handleOpenManage}
                 onOpenTrips={() => setActiveTab('trips_diesel')}
-                onQuickTrip={() => setQuickTripOpen(true)}
-                onQuickOil={() => setQuickOilOpen(true)}
-                onQuickTireReplace={handleQuickTireReplace}
-                onAddVehicle={() => setVehicleModalMode('add')}
+                onOpenLastTrip={openTripPreview}
+                onQuickTrip={openLogTrip}
               />
             </motion.div>
           )}
 
-          {/* SCREEN 2: INTERACTIVE CHASSIS, TIRE INSPECTOR & OIL/GREASE BAY */}
-          {activeTab === 'chassis' && (
+          {/* SCREEN 2: UNIFIED MANAGEMENT (TYRE MANAGEMENT | OIL & GREASE SPLIT) */}
+          {activeTab === 'manage' && (
             <motion.div
-              key="screen-chassis"
+              key="screen-manage"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
-              className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"
+              className="space-y-4"
             >
-              <section className="lg:col-span-5 lg:sticky lg:top-[76px] lg:h-[min(calc(100vh-160px),610px)]">
-                <LorryChassisBay
-                  vehicle={selectedVehicle}
-                  tires={vehicleTires}
-                  selectedTireIds={selectedTireIds}
-                  pairMode={pairMode}
-                  onTogglePairMode={setPairMode}
-                  justReplacedIds={justReplacedIds}
-                  onSelectTire={handleSelectTire}
-                  onClearSelection={handleClearSelection}
-                  compactMobile={isMobile}
-                />
-              </section>
-
-              <section className="lg:col-span-7 space-y-4">
-                {!(isMobile && mobileSheetOpen && selectedTires.length > 0) && (
-                  <div className="rounded-3xl p-4 sm:p-5 liquid-glass">
-                    <TireInspectorPanel
-                      vehicle={selectedVehicle}
-                      allVehicleTires={vehicleTires}
-                      selectedTires={selectedTires}
-                      tireHistory={vehicleHistory}
-                      pairMode={pairMode}
-                      onSwitchToSingleMode={() => setPairMode(false)}
-                      onSelectTireFromOverview={handleSelectTire}
-                      onOpenReplaceModal={() => setReplaceModalOpen(true)}
-                      onUpdateTargetKm={updateTireTarget}
-                    />
-                  </div>
-                )}
-
-                <div className="rounded-3xl p-4 sm:p-5 liquid-glass">
-                  <OilTrackerPanel
-                    vehicle={selectedVehicle}
-                    oilServices={vehicleOils}
-                    onLogService={logOilService}
-                    onUpdateInterval={updateOilInterval}
-                  />
+              {!selectedVehicle ? (
+                <div className="rounded-3xl p-8 liquid-glass text-center space-y-3 max-w-lg mx-auto my-8">
+                  <h2 className="text-lg font-extrabold" style={{ color: 'var(--ink)' }}>
+                    No Lorries Added Yet
+                  </h2>
+                  <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                    Add your first 10W–16W lorry to inspect axle tyres, oil intervals, and round trips.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setVehicleModalMode('add')}
+                    className="px-5 py-2.5 rounded-2xl text-xs font-bold cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--on-accent)' }}
+                  >
+                    + Add First Lorry
+                  </button>
                 </div>
-              </section>
+              ) : (
+                <>
+                  {/* Header + Vehicle Selector + Edit */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1
+                      className="text-2xl sm:text-3xl font-extrabold tracking-tight"
+                      style={{ color: 'var(--ink)' }}
+                    >
+                      Manage lorry
+                    </h1>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 overflow-x-auto">
+                        {state.vehicles.map((v) => {
+                          const active = v.id === selectedVehicle.id;
+                          const m = getWheelConfigMeta(v.wheel_config);
+                          return (
+                            <button
+                              key={v.id}
+                              type="button"
+                              onClick={() => handleSelectVehicle(v.id)}
+                              className="px-3 py-1.5 rounded-full text-xs font-bold font-mono-tabular border cursor-pointer shrink-0 transition-colors"
+                              style={{
+                                backgroundColor: active
+                                  ? 'var(--accent)'
+                                  : 'var(--surface)',
+                                borderColor: active
+                                  ? 'var(--accent)'
+                                  : 'var(--line)',
+                                color: active
+                                  ? 'var(--on-accent)'
+                                  : 'var(--ink)',
+                              }}
+                            >
+                              {v.reg_number} · {m.badge}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setVehicleModalMode('edit')}
+                        className="p-2 rounded-full liquid-glass cursor-pointer"
+                        style={{ color: 'var(--accent-strong)' }}
+                        title="Edit lorry wheel layout & odometer"
+                      >
+                        <SlidersHorizontal className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <LogTripButton onClick={openLogTrip} />
+                  </div>
+
+                  {/* Separate Tyre Management vs Oil & Grease Switcher */}
+                  <div className="max-w-[460px] grid grid-cols-2 gap-1.5 p-1.5 rounded-[20px] liquid-glass">
+                    <button
+                      type="button"
+                      onClick={() => setManageSubTab('tyre')}
+                      className="py-2 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
+                      style={{
+                        backgroundColor:
+                          manageSubTab === 'tyre' ? 'var(--accent)' : 'transparent',
+                        color:
+                          manageSubTab === 'tyre'
+                            ? 'var(--on-accent)'
+                            : 'var(--ink-muted)',
+                      }}
+                    >
+                      <Disc className="w-4 h-4" />
+                      Tyres
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setManageSubTab('oil')}
+                      className="py-2 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
+                      style={{
+                        backgroundColor:
+                          manageSubTab === 'oil' ? 'var(--accent)' : 'transparent',
+                        color:
+                          manageSubTab === 'oil'
+                            ? 'var(--on-accent)'
+                            : 'var(--ink-muted)',
+                      }}
+                    >
+                      <Droplets className="w-4 h-4" />
+                      Oil &amp; Grease
+                    </button>
+                  </div>
+
+                  {manageSubTab === 'tyre' ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                      <section className="lg:col-span-5 lg:sticky lg:top-6 lg:h-[min(calc(100vh-140px),610px)]">
+                        <LorryChassisBay
+                          vehicle={selectedVehicle}
+                          tires={vehicleTires}
+                          selectedTireIds={selectedTireIds}
+                          pairMode={pairMode}
+                          onTogglePairMode={setPairMode}
+                          justReplacedIds={justReplacedIds}
+                          onSelectTire={handleSelectTire}
+                          onClearSelection={handleClearSelection}
+                          compactMobile={isMobile}
+                        />
+                      </section>
+
+                      <section className="lg:col-span-7">
+                        {!(isMobile && mobileSheetOpen && selectedTires.length > 0) && (
+                          <div className="rounded-3xl p-4 sm:p-5 liquid-glass">
+                            <TireInspectorPanel
+                              vehicle={selectedVehicle}
+                              allVehicleTires={vehicleTires}
+                              selectedTires={selectedTires}
+                              tireHistory={vehicleHistory}
+                              pairMode={pairMode}
+                              onSwitchToSingleMode={() => setPairMode(false)}
+                              onSelectTireFromOverview={handleSelectTire}
+                              onOpenReplaceModal={() => setReplaceModalOpen(true)}
+                              onUpdateTargetKm={updateTireTarget}
+                            />
+                          </div>
+                        )}
+                      </section>
+                    </div>
+                  ) : (
+                    <div className="rounded-3xl p-4 sm:p-5 liquid-glass max-w-[820px]">
+                      <OilTrackerPanel
+                        vehicle={selectedVehicle}
+                        oilServices={vehicleOils}
+                        onLogService={logOilService}
+                        onUpdateInterval={updateOilInterval}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
             </motion.div>
           )}
 
@@ -382,16 +545,16 @@ const FleetWorkspace: React.FC = () => {
                 routes={state.routes}
                 trips={state.trips}
                 tireHistory={state.tire_history}
-                onSelectTrip={setSelectedTripForDetail}
+                onSelectTrip={openTripPreview}
                 onSelectVehicle={(id) => {
                   handleSelectVehicle(id);
-                  setActiveTab('chassis');
+                  handleOpenManage('tyre');
                 }}
               />
             </motion.div>
           )}
 
-          {/* SCREEN 4: DIESEL & TRIP DETAILS MASTER */}
+          {/* SCREEN 4: DIESEL & TRIPS */}
           {activeTab === 'trips_diesel' && (
             <motion.div
               key="screen-trips"
@@ -405,14 +568,14 @@ const FleetWorkspace: React.FC = () => {
                 drivers={state.drivers}
                 routes={state.routes}
                 trips={state.trips}
-                selectedVehicleId={selectedVehicle.id}
-                onSelectTrip={setSelectedTripForDetail}
-                onOpenQuickTrip={() => setQuickTripOpen(true)}
+                selectedVehicleId={selectedVehicle?.id ?? ''}
+                onSelectTrip={openTripPreview}
+                onOpenQuickTrip={openLogTrip}
               />
             </motion.div>
           )}
 
-          {/* SCREEN 5: FLEET MASTERS (ROUTES, DRIVERS, LORRIES) */}
+          {/* SIDE MENU SCREEN: MASTERS */}
           {activeTab === 'masters' && (
             <motion.div
               key="screen-masters"
@@ -425,6 +588,11 @@ const FleetWorkspace: React.FC = () => {
                 routes={state.routes}
                 drivers={state.drivers}
                 trips={state.trips}
+                vehicles={state.vehicles}
+                tirePositions={state.tire_positions}
+                tireHistory={state.tire_history}
+                activeSubTab={masterSubTab}
+                onSubTabChange={setMasterSubTab}
                 summaries={fleetSummaries}
                 onAddRoute={addRoute}
                 onUpdateRoute={updateRoute}
@@ -433,53 +601,75 @@ const FleetWorkspace: React.FC = () => {
                 onUpdateDriver={updateDriver}
                 onSelectVehicle={(id) => {
                   handleSelectVehicle(id);
-                  setActiveTab('chassis');
+                  handleOpenManage('tyre');
                 }}
                 onAddVehicle={() => setVehicleModalMode('add')}
               />
             </motion.div>
           )}
-        </AnimatePresence>
-      </main>
 
-      {/* Borewise Floating Apple Music–style Bottom GlassTabBar */}
-      {!(isMobile && mobileSheetOpen) && (
+          {/* SIDE MENU SCREEN: MASTER SETTINGS */}
+          {activeTab === 'settings' && (
+            <motion.div
+              key="screen-settings"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+            >
+              <MasterSettingsScreen
+                onBackHome={() => {setLaunch('Home');setActiveTab('home');}}
+                onResetDemo={() => {
+                  resetDemoData();
+                  setSelectedAnchorTireId(null);
+                  setMobileSheetOpen(false);
+                }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>}
+
+      {/* 4-Tab Floating GlassTabBar */}
+      {activeTab !== 'home' && !(isMobile && mobileSheetOpen) && (
         <GlassTabBar
           activeTab={activeTab}
-          onChangeTab={setActiveTab}
+          onChangeTab={tab => { setLaunch('Home'); setActiveTab(tab); }}
           alertCount={
-            (selectedSummary?.tireAlerts ?? 0) +
-            (selectedSummary?.oilAlerts ?? 0)
+            fleetSummaries.reduce((n, item) => n + item.tireAlerts + item.oilAlerts, 0)
           }
         />
       )}
 
       {/* Mobile Spring-Animated Bottom Sheet for Chassis Tire Tap */}
-      <MobileBottomSheet
-        isOpen={
-          isMobile &&
-          activeTab === 'chassis' &&
-          mobileSheetOpen &&
-          selectedTires.length > 0
-        }
-        title={mobileSheetTitle}
-        onClose={() => setMobileSheetOpen(false)}
-      >
-        <TireInspectorPanel
-          vehicle={selectedVehicle}
-          allVehicleTires={vehicleTires}
-          selectedTires={selectedTires}
-          tireHistory={vehicleHistory}
-          pairMode={pairMode}
-          onSwitchToSingleMode={() => setPairMode(false)}
-          onSelectTireFromOverview={handleSelectTire}
-          onOpenReplaceModal={() => setReplaceModalOpen(true)}
-          onUpdateTargetKm={updateTireTarget}
-        />
-      </MobileBottomSheet>
+      {selectedVehicle && (
+        <MobileBottomSheet
+          isOpen={
+            isMobile &&
+            activeTab === 'manage' &&
+            manageSubTab === 'tyre' &&
+            mobileSheetOpen &&
+            selectedTires.length > 0
+          }
+          title={mobileSheetTitle}
+          onClose={() => setMobileSheetOpen(false)}
+        >
+          <TireInspectorPanel
+            vehicle={selectedVehicle}
+            allVehicleTires={vehicleTires}
+            selectedTires={selectedTires}
+            tireHistory={vehicleHistory}
+            pairMode={pairMode}
+            onSwitchToSingleMode={() => setPairMode(false)}
+            onSelectTireFromOverview={handleSelectTire}
+            onOpenReplaceModal={() => setReplaceModalOpen(true)}
+            onUpdateTargetKm={updateTireTarget}
+          />
+        </MobileBottomSheet>
+      )}
 
-      {/* Dedicated Quick Action Modals */}
-      {quickTripOpen && (
+      {/* Modals */}
+      {quickTripOpen && selectedVehicle && (
         <QuickTripModal
           isOpen={quickTripOpen}
           vehicles={state.vehicles}
@@ -488,10 +678,14 @@ const FleetWorkspace: React.FC = () => {
           routes={state.routes}
           onClose={() => setQuickTripOpen(false)}
           onLogTrip={logTrip}
+          onCompleted={(trip) => {
+            setQuickTripOpen(false);
+            setTripPreview({ id: trip.id, justCompleted: true });
+          }}
         />
       )}
 
-      {quickOilOpen && (
+      {quickOilOpen && selectedVehicle && (
         <QuickOilModal
           isOpen={quickOilOpen}
           vehicle={selectedVehicle}
@@ -501,7 +695,7 @@ const FleetWorkspace: React.FC = () => {
         />
       )}
 
-      {replaceModalOpen && selectedTires.length > 0 && (
+      {replaceModalOpen && selectedVehicle && selectedTires.length > 0 && (
         <TireReplacementModal
           isOpen={replaceModalOpen}
           vehicle={selectedVehicle}
@@ -514,6 +708,7 @@ const FleetWorkspace: React.FC = () => {
 
       {vehicleModalMode && (
         <VehicleConfigModal
+          vehicles={state.vehicles}
           isOpen={true}
           mode={vehicleModalMode}
           initialVehicle={
@@ -525,7 +720,7 @@ const FleetWorkspace: React.FC = () => {
               const created = addVehicle(payload);
               setSelectedVehicleId(created.id);
               setSelectedAnchorTireId(null);
-            } else {
+            } else if (selectedVehicle) {
               updateVehicle(selectedVehicle.id, payload);
               setSelectedAnchorTireId(null);
             }
@@ -536,11 +731,17 @@ const FleetWorkspace: React.FC = () => {
 
       {selectedTripForDetail && (
         <TripDetailModal
+          key={selectedTripForDetail.id}
           trip={selectedTripForDetail}
           vehicle={tripDetailVehicle}
           driver={tripDetailDriver}
           routes={state.routes}
-          onClose={() => setSelectedTripForDetail(null)}
+          onClose={() => setTripPreview(null)}
+          onDone={() => {
+            setTripPreview(null);
+            if (tripPreview?.justCompleted) setActiveTab('trips_diesel');
+          }}
+          onUpdate={canEditTrips ? (values) => updateTrip(selectedTripForDetail.id, values) : undefined}
         />
       )}
     </div>
@@ -551,9 +752,13 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
-        <FleetProvider>
-          <FleetWorkspace />
-        </FleetProvider>
+        <AuthProvider>
+          <AuthGate>
+            <FleetProvider>
+              <FleetWorkspace />
+            </FleetProvider>
+          </AuthGate>
+        </AuthProvider>
       </ThemeProvider>
     </MotionConfig>
   );

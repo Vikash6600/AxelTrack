@@ -1,0 +1,413 @@
+import { registrationError } from '../../utils/vehicleRegistration';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useFleetStore } from '../../store/useFleetStore';
+import { useModals } from '../../store/useModals';
+import type { Vehicle, WheelConfig } from '../../types/fleet';
+import { useAppTheme } from '../../ui/theme/ThemeProvider';
+import { fonts, radius, space } from '../../ui/theme/theme';
+import { WHEEL_CONFIG_OPTIONS } from '../../utils/axleLayouts';
+
+const STATUS_OPTIONS: Vehicle['status'][] = [
+  'Service Bay',
+  'On Trip',
+  'Idle / Handover',
+];
+
+export const VehicleConfigModal: React.FC = () => {
+  const { colors, type } = useAppTheme();
+  const { state, selectedVehicle, addVehicle, updateVehicle } = useFleetStore();
+  const { vehicleModalMode, closeVehicleModal } = useModals();
+
+  const initial = vehicleModalMode === 'edit' ? selectedVehicle : undefined;
+  const [regNumber, setRegNumber] = useState(initial?.reg_number ?? '');
+  const [modelName, setModelName] = useState(initial?.model_name ?? '');
+  const [wheelConfig, setWheelConfig] = useState<WheelConfig>(initial?.wheel_config ?? '12');
+  const [odometer, setOdometer] = useState(String(initial?.current_odometer ?? 125000));
+  const [activeRoute, setActiveRoute] = useState(initial?.active_route ?? 'Namakkal → Delhi → Namakkal');
+  const [status, setStatus] = useState<Vehicle['status']>(initial?.status ?? 'Service Bay');
+  const [error, setError] = useState<string | null>(null);
+
+
+  if (!vehicleModalMode) return null;
+
+  const handleSave = () => {
+    const issue = registrationError(regNumber, state.vehicles, initial?.id);
+    if (issue) {
+      setError(issue);
+      return;
+    }
+    const odoNum = odometer.trim() ? Number(odometer) : NaN;
+    if (vehicleModalMode === 'edit' && selectedVehicle && odoNum < selectedVehicle.current_odometer) {
+      setError('The odometer cannot be lower than the current reading.');
+      return;
+    }
+    if (!Number.isSafeInteger(odoNum) || odoNum < 0) {
+      setError('Enter a valid non-negative odometer.');
+      return;
+    }
+    const payload = {
+      reg_number: regNumber.trim().toUpperCase(),
+      wheel_config: wheelConfig,
+      current_odometer: odoNum,
+      active_route: activeRoute.trim() || 'Namakkal Yard',
+      status,
+      model_name: modelName.trim() || undefined,
+    };
+    if (vehicleModalMode === 'add') {
+      addVehicle(payload);
+    } else if (selectedVehicle) {
+      updateVehicle(selectedVehicle.id, payload);
+    }
+    closeVehicleModal();
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={closeVehicleModal}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
+        <View
+          style={[
+            styles.sheet,
+            { backgroundColor: colors.surface, borderColor: colors.line },
+          ]}
+        >
+          <View style={[styles.header, { borderBottomColor: colors.line }]}>
+            <View style={styles.headerLeft}>
+              <View
+                style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}
+              >
+                <MaterialCommunityIcons
+                  name="truck-outline"
+                  size={18}
+                  color={colors.accent}
+                />
+              </View>
+              <View>
+                <Text style={type.subtitle}>
+                  {vehicleModalMode === 'add'
+                    ? 'Add New Lorry'
+                    : 'Configure Lorry & Axles'}
+                </Text>
+                <Text style={type.caption}>
+                  Select wheel layout (10W / 12W / 14W / 16W)
+                </Text>
+              </View>
+            </View>
+            <Pressable onPress={closeVehicleModal} hitSlop={10}>
+              <MaterialCommunityIcons
+                name="close"
+                size={22}
+                color={colors.inkMuted}
+              />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ gap: space.md, paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.rowGap}>
+              <View style={styles.flex1}>
+                <Text style={[type.label, { marginBottom: 6 }]}>
+                  Registration No.
+                </Text>
+                <TextInput
+                  value={regNumber}
+                  onChangeText={setRegNumber}
+                  autoCapitalize="characters"
+                  placeholder="TN 28 CX 8840"
+                  placeholderTextColor={colors.inkFaint}
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.line,
+                      color: colors.ink,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={[type.label, { marginBottom: 6 }]}>Model</Text>
+                <TextInput
+                  value={modelName}
+                  onChangeText={setModelName}
+                  placeholder="Ashok Leyland 4220"
+                  placeholderTextColor={colors.inkFaint}
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.line,
+                      color: colors.ink,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>
+                Wheel Layout
+              </Text>
+              <View style={{ gap: 8 }}>
+                {WHEEL_CONFIG_OPTIONS.map((opt) => {
+                  const active = wheelConfig === opt.config;
+                  return (
+                    <Pressable
+                      key={opt.config}
+                      onPress={() => setWheelConfig(opt.config)}
+                      style={[
+                        styles.wheelOpt,
+                        {
+                          backgroundColor: active
+                            ? colors.accentSoft
+                            : colors.surface,
+                          borderColor: active ? colors.accent : colors.line,
+                          borderWidth: active ? 2 : 1.2,
+                        },
+                      ]}
+                    >
+                      <View style={styles.rowBetween}>
+                        <Text
+                          style={[
+                            type.subtitle,
+                            {
+                              fontSize: 13,
+                              color: active ? colors.accentStrong : colors.ink,
+                            },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text
+                            style={[
+                              type.number,
+                              {
+                                fontSize: 11,
+                                color: active ? colors.accentStrong : colors.inkMuted,
+                              },
+                            ]}
+                          >
+                            {opt.badge}
+                          </Text>
+                          <MaterialCommunityIcons
+                            name={active ? 'check-circle' : 'circle-outline'}
+                            size={15}
+                            color={active ? colors.accent : colors.inkFaint}
+                          />
+                        </View>
+                      </View>
+                      <Text
+                        style={[
+                          type.caption,
+                          { color: active ? colors.accentStrong : colors.inkMuted },
+                        ]}
+                      >
+                        {opt.summary}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>
+                Master Odo (km)
+              </Text>
+              <TextInput
+                value={odometer}
+                onChangeText={setOdometer}
+                keyboardType="numeric"
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.line,
+                    color: colors.ink,
+                    fontVariant: ['tabular-nums'],
+                    fontFamily: fonts.bold,
+                  },
+                ]}
+              />
+            </View>
+
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>Status</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {STATUS_OPTIONS.map((st) => {
+                  const active = status === st;
+                  return (
+                    <Pressable
+                      key={st}
+                      onPress={() => setStatus(st)}
+                      style={[
+                        styles.statusChip,
+                        {
+                          backgroundColor: active
+                            ? colors.accent
+                            : colors.surface,
+                          borderColor: active ? colors.accent : colors.line,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          type.caption,
+                          {
+                            fontFamily: active ? fonts.bold : fonts.semibold,
+                            color: active ? colors.onAccent : colors.ink,
+                          },
+                        ]}
+                      >
+                        {st}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View>
+              <Text style={[type.label, { marginBottom: 6 }]}>
+                Active Route
+              </Text>
+              <TextInput
+                value={activeRoute}
+                onChangeText={setActiveRoute}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.line,
+                    color: colors.ink,
+                  },
+                ]}
+              />
+            </View>
+
+            {error && (
+              <Text style={{ color: colors.absent, fontSize: 12 }}>{error}</Text>
+            )}
+
+            <Pressable
+              onPress={handleSave}
+              style={[styles.submitBtn, { backgroundColor: colors.accent }]}
+            >
+              <MaterialCommunityIcons
+                name="check-circle-outline"
+                size={18}
+                color={colors.onAccent}
+              />
+              <Text
+                style={{
+                  fontFamily: fonts.bold,
+                  fontSize: 14,
+                  color: colors.onAccent,
+                }}
+              >
+                {vehicleModalMode === 'add'
+                  ? 'Create Lorry'
+                  : 'Apply Configuration'}
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderWidth: 1,
+    maxHeight: '90%',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: space.lg,
+    borderBottomWidth: 1,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  iconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+  },
+  rowGap: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  flex1: {
+    flex: 1,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+  },
+  wheelOpt: {
+    padding: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  statusChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  submitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+  },
+});

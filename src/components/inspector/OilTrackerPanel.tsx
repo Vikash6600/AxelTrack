@@ -242,6 +242,15 @@ const OilTrackerPanelComponent: React.FC<OilTrackerPanelProps> = ({
                           step={5000}
                           value={intervalInput}
                           onChange={(e) => setIntervalInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleSaveInterval(service.id);
+                            } else if (e.key === 'Escape') {
+                              setEditingIntervalId(null);
+                            }
+                          }}
+                          aria-label={`Edit ${meta.label} interval km`}
                           className="w-20 px-1.5 py-0.5 text-[11px] font-mono-tabular border rounded focus:outline-none"
                           style={{
                             backgroundColor: 'var(--surface)',
@@ -252,6 +261,7 @@ const OilTrackerPanelComponent: React.FC<OilTrackerPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSaveInterval(service.id)}
+                          aria-label={`Save ${meta.label} interval`}
                           className="p-0.5 rounded cursor-pointer"
                           style={{
                             backgroundColor: 'var(--accent)',

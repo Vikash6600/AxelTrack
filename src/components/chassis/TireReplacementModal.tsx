@@ -1,6 +1,7 @@
+import { validDate } from '../../../mobile/src/utils/fleetSync';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Disc, X } from 'lucide-react';
+import { Check, CheckCircle2, Disc, X } from 'lucide-react';
 import type { TirePosition, TireType, Vehicle } from '../../types/fleet';
 import { formatTirePositionName } from '../../utils/axleLayouts';
 import { formatKm, todayIsoDate } from '../../utils/format';
@@ -70,10 +71,11 @@ export const TireReplacementModal: React.FC<TireReplacementModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const odoNum = Number(fittedOdo);
+    if (!validDate(fittedDate)) return setError('Enter a valid replacement date (YYYY-MM-DD).');
+    const odoNum = fittedOdo.trim() ? Number(fittedOdo) : NaN;
     const targetNum = Number(targetKm);
 
-    if (!Number.isFinite(odoNum) || odoNum < 0) {
+    if (!Number.isSafeInteger(odoNum) || odoNum < 0) {
       setError('Enter a valid non-negative odometer reading.');
       return;
     }
@@ -90,7 +92,7 @@ export const TireReplacementModal: React.FC<TireReplacementModalProps> = ({
       tire_type: tireType,
       brand: brand.trim(),
       fitted_odo: odoNum,
-      fitted_date: fittedDate || todayIsoDate(),
+      fitted_date: fittedDate,
       target_km: targetNum,
     });
   };
@@ -192,23 +194,39 @@ export const TireReplacementModal: React.FC<TireReplacementModalProps> = ({
                       key={type}
                       type="button"
                       onClick={() => handleTypeChange(type)}
-                      className="px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer"
+                      className="px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                       style={{
                         backgroundColor: active
                           ? 'var(--accent-soft)'
-                          : 'var(--surface-muted)',
-                        borderColor: active ? 'var(--accent)' : 'var(--line)',
+                          : 'var(--surface)',
+                        border: active
+                          ? '2px solid var(--accent)'
+                          : '1.5px solid var(--line)',
                       }}
                     >
-                      <div
-                        className="text-xs font-bold"
-                        style={{ color: 'var(--ink)' }}
-                      >
-                        {type}
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          className="text-xs font-bold"
+                          style={{
+                            color: active ? 'var(--accent-strong)' : 'var(--ink)',
+                          }}
+                        >
+                          {type}
+                        </div>
+                        {active && (
+                          <CheckCircle2
+                            className="w-4 h-4 shrink-0"
+                            style={{ color: 'var(--accent)' }}
+                          />
+                        )}
                       </div>
                       <div
-                        className="text-[11px] font-mono-tabular"
-                        style={{ color: 'var(--ink-muted)' }}
+                        className="text-[11px] font-mono-tabular mt-0.5"
+                        style={{
+                          color: active
+                            ? 'var(--accent-strong)'
+                            : 'var(--ink-muted)',
+                        }}
                       >
                         Target {formatKm(DEFAULT_TIRE_TARGET_KM[type])}
                       </div>
@@ -233,22 +251,31 @@ export const TireReplacementModal: React.FC<TireReplacementModalProps> = ({
                 className="w-full px-3 py-2 text-sm border rounded-xl focus:outline-none"
                 style={inputStyle}
               />
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {BRAND_SUGGESTIONS.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => setBrand(item)}
-                    className="px-2 py-0.5 text-[10px] font-medium rounded-md border cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--surface-muted)',
-                      borderColor: 'var(--line)',
-                      color: 'var(--ink-muted)',
-                    }}
-                  >
-                    {item.split(' ').slice(0, 2).join(' ')}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-1.5 mt-2.5">
+                {BRAND_SUGGESTIONS.map((item) => {
+                  const selected =
+                    brand.trim().toLowerCase() === item.toLowerCase();
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setBrand(item)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-full transition-all cursor-pointer"
+                      style={{
+                        backgroundColor: selected
+                          ? 'var(--accent)'
+                          : 'var(--surface)',
+                        border: selected
+                          ? '1.5px solid var(--accent)'
+                          : '1.5px solid var(--line)',
+                        color: selected ? 'var(--on-accent)' : 'var(--ink)',
+                      }}
+                    >
+                      {selected && <Check className="w-3 h-3" />}
+                      {item.split(' ').slice(0, 2).join(' ')}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Calendar,
   FileText,
   Fuel,
   Gauge,
+  Pencil,
   Route,
   Truck,
   User,
@@ -19,13 +20,18 @@ import {
   formatShortDate,
 } from '../../utils/format';
 import { computeTripBenchmarkStatus } from '../../utils/telemetry';
+import { TripActionButton } from './TripActionButton';
+import { useTripDialogKeyboard } from './useTripDialogKeyboard';
 
 interface TripDetailModalProps {
-  trip: Trip | null;
+  trip: Trip;
   vehicle?: Vehicle;
   driver?: Driver;
   routes: RouteMaster[];
   onClose: () => void;
+  onDone: () => void;
+  onUpdate?: (values: { end_odo: number; diesel_liters: number }) =>
+    { ok: true; trip: Trip } | { ok: false; error: string };
 }
 
 export const TripDetailModal: React.FC<TripDetailModalProps> = ({
@@ -34,8 +40,54 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
   driver,
   routes,
   onClose,
+  onDone,
+  onUpdate,
 }) => {
-  if (!trip) return null;
+  const [editing, setEditing] = useState(false);
+  const [endOdo, setEndOdo] = useState('');
+  const [dieselLiters, setDieselLiters] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const titleId = useId();
+  const closingInputRef = useRef<HTMLInputElement>(null);
+  const pencilRef = useRef<HTMLButtonElement>(null);
+  const { dialogRef, onKeyDown } = useTripDialogKeyboard(true, handleClose);
+
+  React.useLayoutEffect(() => {
+    if (editing) closingInputRef.current?.focus();
+  }, [editing]);
+
+  function cancelEdit() {
+    setEditing(false);
+    setError(null);
+    requestAnimationFrame(() => pencilRef.current?.focus());
+  }
+
+  function handleClose() {
+    if (editing) cancelEdit();
+    else onClose();
+  }
+
+  function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!onUpdate) return;
+
+    const end_odo = Number(endOdo);
+    const diesel_liters = Number(dieselLiters);
+    if (!Number.isSafeInteger(end_odo) || end_odo <= trip.start_odo) {
+      setError('Enter a closing odometer greater than the start, in whole kilometres.');
+      return;
+    }
+    if (!Number.isFinite(diesel_liters) || diesel_liters <= 0) {
+      setError('Enter a diesel amount greater than zero.');
+      return;
+    }
+    const result = onUpdate({ end_odo, diesel_liters });
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    cancelEdit();
+  }
 
   const benchmark = computeTripBenchmarkStatus(trip, routes);
   const wheelMeta = vehicle ? getWheelConfigMeta(vehicle.wheel_config) : null;
@@ -51,18 +103,24 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
     <AnimatePresence>
       <div
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={handleClose}
       >
         <motion.div
+          ref={dialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          onKeyDown={onKeyDown}
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-lg rounded-3xl liquid-glass-elevated overflow-hidden"
+          className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl liquid-glass-elevated overflow-hidden"
         >
           <div
-            className="flex items-center justify-between px-5 py-4 border-b"
+            className="flex items-center justify-between gap-2 px-5 py-4 border-b"
             style={{ borderColor: 'var(--line)' }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -78,110 +136,170 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
               </div>
               <div className="min-w-0">
                 <h3
+                  id={titleId}
                   className="text-sm font-bold"
                   style={{ color: 'var(--ink)' }}
                 >
-                  Trip Handover Details
+                  {editing ? 'Edit trip' : 'Trip preview'}
                 </h3>
                 <p
-                  className="text-xs truncate"
+                  className="text-xs break-words"
                   style={{ color: 'var(--ink-muted)' }}
                 >
                   {trip.route}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg cursor-pointer"
-              style={{ color: 'var(--ink-muted)' }}
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex shrink-0 gap-1">
+              {onUpdate && !editing && (
+                <button
+                  ref={pencilRef}
+                  type="button"
+                  onClick={() => {
+                    setEndOdo(String(trip.end_odo));
+                    setDieselLiters(String(trip.diesel_liters));
+                    setEditing(true);
+                  }}
+                  className="grid h-11 w-11 place-items-center rounded-xl liquid-glass cursor-pointer"
+                  style={{ color: 'var(--accent-strong)' }}
+                  aria-label="Edit trip"
+                  title="Edit trip"
+                >
+                  <Pencil aria-hidden="true" className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleClose}
+                className="grid h-11 w-11 place-items-center rounded-xl cursor-pointer"
+                style={{ color: 'var(--ink-muted)' }}
+                aria-label={editing ? 'Cancel editing' : 'Close trip preview'}
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="p-5 space-y-4">
-            <div className="grid grid-cols-3 gap-2.5">
-              <div
-                className="p-3 rounded-xl border"
-                style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--line)',
-                }}
-              >
+          {editing ? (
+            <form onSubmit={saveEdit} className="min-h-0 overflow-y-auto p-5 space-y-4">
+              <p className="text-sm" style={{ color: 'var(--ink-muted)' }}>
+                Start odometer · {formatKm(trip.start_odo)}
+              </p>
+              <label className="block space-y-1 text-sm" style={{ color: 'var(--ink)' }}>
+                <span>Closing odometer (km)</span>
+                <input
+                  ref={closingInputRef}
+                  type="number"
+                  inputMode="numeric"
+                  value={endOdo}
+                  onChange={(event) => { setEndOdo(event.target.value); setError(null); }}
+                  className="block w-full rounded-xl border px-3 py-2.5"
+                  style={{ backgroundColor: 'var(--surface-muted)', borderColor: 'var(--line)' }}
+                  required
+                />
+              </label>
+              <label className="block space-y-1 text-sm" style={{ color: 'var(--ink)' }}>
+                <span>Diesel filled (L)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0.1}
+                  step="0.01"
+                  value={dieselLiters}
+                  onChange={(event) => { setDieselLiters(event.target.value); setError(null); }}
+                  className="block w-full rounded-xl border px-3 py-2.5"
+                  style={{ backgroundColor: 'var(--surface-muted)', borderColor: 'var(--line)' }}
+                  required
+                />
+              </label>
+              {error && <p role="alert" className="text-sm" style={{ color: 'var(--absent)' }}>{error}</p>}
+              <div className="flex justify-end gap-2">
+                <TripActionButton variant="secondary" onClick={cancelEdit}>Cancel</TripActionButton>
+                <TripActionButton type="submit">Save changes</TripActionButton>
+              </div>
+            </form>
+          ) : (
+            <div className="min-h-0 overflow-y-auto p-5 space-y-4">
+              <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-2.5">
                 <div
-                  className="text-[10px] font-semibold uppercase tracking-wider"
-                  style={{ color: 'var(--ink-muted)' }}
+                  className="p-3 rounded-xl border"
+                  style={{
+                    backgroundColor: 'var(--surface-muted)',
+                    borderColor: 'var(--line)',
+                  }}
                 >
-                  Distance Run
+                  <div
+                    className="text-[10px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    Distance
+                  </div>
+                  <div
+                    className="text-base font-extrabold font-mono-tabular mt-1"
+                    style={{ color: 'var(--ink)' }}
+                  >
+                    {formatKm(trip.distance_km)}
+                  </div>
                 </div>
                 <div
-                  className="text-base font-extrabold font-mono-tabular mt-1"
-                  style={{ color: 'var(--ink)' }}
+                  className="p-3 rounded-xl border"
+                  style={{
+                    backgroundColor: 'var(--surface-muted)',
+                    borderColor: 'var(--line)',
+                  }}
                 >
-                  {formatKm(trip.distance_km)}
+                  <div
+                    className="text-[10px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    Diesel filled
+                  </div>
+                  <div
+                    className="text-base font-extrabold font-mono-tabular mt-1"
+                    style={{ color: 'var(--ink)' }}
+                  >
+                    {formatIndianNumber(trip.diesel_liters)} L
+                  </div>
+                </div>
+                <div
+                  className="p-3 rounded-xl border"
+                  style={{
+                    backgroundColor: 'var(--present-soft)',
+                    borderColor: 'var(--line)',
+                  }}
+                >
+                  <div
+                    className="text-[10px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--present)' }}
+                  >
+                    Mileage
+                  </div>
+                  <div
+                    className="text-base font-extrabold font-mono-tabular mt-1"
+                    style={{ color: 'var(--present)' }}
+                  >
+                    {formatMileage(trip.avg_mileage)}
+                  </div>
                 </div>
               </div>
-              <div
-                className="p-3 rounded-xl border"
-                style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--line)',
-                }}
-              >
-                <div
-                  className="text-[10px] font-semibold uppercase tracking-wider"
-                  style={{ color: 'var(--ink-muted)' }}
-                >
-                  Diesel Filled
-                </div>
-                <div
-                  className="text-base font-extrabold font-mono-tabular mt-1"
-                  style={{ color: 'var(--ink)' }}
-                >
-                  {formatIndianNumber(trip.diesel_liters)} L
-                </div>
-              </div>
-              <div
-                className="p-3 rounded-xl border"
-                style={{
-                  backgroundColor: 'var(--present-soft)',
-                  borderColor: 'var(--line)',
-                }}
-              >
-                <div
-                  className="text-[10px] font-semibold uppercase tracking-wider"
-                  style={{ color: 'var(--present)' }}
-                >
-                  Actual Mileage
-                </div>
-                <div
-                  className="text-base font-extrabold font-mono-tabular mt-1"
-                  style={{ color: 'var(--present)' }}
-                >
-                  {formatMileage(trip.avg_mileage)}
-                </div>
-              </div>
-            </div>
 
-            <div
-              className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs"
-              style={{
-                backgroundColor: benchStyle.bg,
-                borderColor: 'var(--line)',
-                color: benchStyle.text,
-              }}
-            >
-              <div className="flex items-center gap-2 font-semibold">
-                <Fuel className="w-3.5 h-3.5" />
-                <span>{benchmark.label}</span>
-              </div>
-              {benchmark.targetKml !== null && (
-                <span className="font-mono-tabular font-bold">
-                  Route Target: {formatMileage(benchmark.targetKml)}
-                </span>
-              )}
+              <div
+                className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs"
+                style={{
+                  backgroundColor: benchStyle.bg,
+                  borderColor: 'var(--line)',
+                  color: benchStyle.text,
+                }}
+              >
+                <div className="flex items-center gap-2 font-semibold">
+                  <Fuel className="w-3.5 h-3.5" />
+                  <span>{benchmark.label}</span>
+                </div>
+                {benchmark.targetKml !== null && (
+                  <span className="font-mono-tabular font-bold">
+                    Route Target: {formatMileage(benchmark.targetKml)}
+                  </span>
+                )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -310,19 +428,10 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
             )}
 
             <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--on-accent)',
-                }}
-              >
-                Close Details
-              </button>
+              <TripActionButton onClick={onDone}>Done</TripActionButton>
             </div>
           </div>
+          )}
         </motion.div>
       </div>
     </AnimatePresence>

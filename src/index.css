@@ -1,83 +1,82 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Borewise-inspired Dark Theme (Default) */
+/* Glacier Cyan Light Theme (Default) + Obsidian Cyan Dark Theme */
 :root,
-[data-theme="dark"] {
-  --bg: #0B0F0E;
-  --surface: #151B19;
-  --surface-elevated: rgba(24, 31, 29, 0.88);
-  --surface-muted: #1D2522;
-  --line: #26302D;
-  --ink: #E8EFEC;
-  --ink-muted: #A3B2AD;
-  --ink-faint: #6F7F7A;
-
-  --accent: #48B89F;
-  --on-accent: #04211B;
-  --accent-soft: #143530;
-  --accent-strong: #95DCCB;
-
-  --hero-start: #0A2A24;
-  --hero-end: #0F4A40;
-
-  --present: #4CB07D;
-  --present-soft: #153023;
-  --half: #E0A445;
-  --half-soft: #352914;
-  --absent: #E2766B;
-  --absent-soft: #3A1C19;
-
-  --tab-bar: rgba(24, 31, 29, 0.90);
-  --tab-bar-edge: rgba(255, 255, 255, 0.09);
-  --glass-fill: rgba(72, 184, 159, 0.16);
-  --glass-edge: rgba(255, 255, 255, 0.22);
-  --glass-shine: rgba(255, 255, 255, 0.12);
-
-  --bay-bg: #0E1513;
-  --bay-grid-minor: rgba(72, 184, 159, 0.055);
-  --bay-grid-major: rgba(72, 184, 159, 0.12);
-}
-
-/* Clean Green & White Light Theme */
 [data-theme="light"] {
-  --bg: #F5F7F6;
-  --surface: #FFFFFF;
-  --surface-elevated: rgba(255, 255, 255, 0.90);
-  --surface-muted: #EEF2F0;
-  --line: #E2ECE7;
-  --ink: #0A1F16;
-  --ink-muted: #4A6659;
-  --ink-faint: #7E968B;
+  --bg: #E4EDF2;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-elevated: rgba(255, 255, 255, 0.84);
+  --surface-muted: #E6F1F7;
+  --line: rgba(12, 74, 110, 0.10);
+  --ink: #102D39;
+  --ink-muted: #435E6C;
+  --ink-faint: #8FA3B0;
 
-  --accent: #059669;
+  --accent: #113C4B;
   --on-accent: #FFFFFF;
-  --accent-soft: #ECFDF5;
-  --accent-strong: #047857;
+  --accent-soft: rgba(14, 165, 233, 0.12);
+  --accent-strong: #065872;
 
-  --hero-start: #073D34;
-  --hero-end: #0B6B5A;
+  --hero-start: #0D2231;
+  --hero-end: #113C4B;
 
-  --present: #059669;
-  --present-soft: #ECFDF5;
+  --present: #10B981;
+  --present-soft: #E3F7F0;
   --half: #D97706;
   --half-soft: #FEF3C7;
-  --absent: #DC2626;
-  --absent-soft: #FEE2E2;
+  --absent: #E11D48;
+  --absent-soft: #FFE4E6;
 
-  --tab-bar: rgba(255, 255, 255, 0.90);
-  --tab-bar-edge: rgba(10, 31, 22, 0.08);
-  --glass-fill: rgba(5, 150, 105, 0.12);
-  --glass-edge: rgba(255, 255, 255, 0.95);
-  --glass-shine: rgba(255, 255, 255, 0.85);
+  --tab-bar: rgba(255, 255, 255, 0.84);
+  --tab-bar-edge: rgba(14, 116, 144, 0.12);
+  --glass-fill: rgba(14, 165, 233, 0.13);
+  --glass-edge: rgba(255, 255, 255, 0.96);
+  --glass-shine: rgba(255, 255, 255, 0.88);
 
-  --bay-bg: #F7FAF8;
-  --bay-grid-minor: rgba(5, 150, 105, 0.055);
-  --bay-grid-major: rgba(5, 150, 105, 0.12);
+  --bay-bg: #EDF5FA;
+  --bay-grid-minor: rgba(2, 132, 199, 0.055);
+  --bay-grid-major: rgba(2, 132, 199, 0.12);
+}
+
+[data-theme="dark"] {
+  --bg: #0B151E;
+  --surface: #182734;
+  --surface-elevated: rgba(22, 30, 41, 0.84);
+  --surface-muted: #1E2937;
+  --line: rgba(255, 255, 255, 0.09);
+  --ink: #ECF7FA;
+  --ink-muted: #A5BFCB;
+  --ink-faint: #64748B;
+
+  --accent: #ACEFFF;
+  --on-accent: #09131D;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-strong: #89E9FF;
+
+  --hero-start: #132238;
+  --hero-end: #0C4A6E;
+
+  --present: #10B981;
+  --present-soft: #0E2E24;
+  --half: #F59E0B;
+  --half-soft: #2E220D;
+  --absent: #FB7185;
+  --absent-soft: #35161F;
+
+  --tab-bar: rgba(20, 27, 36, 0.88);
+  --tab-bar-edge: rgba(255, 255, 255, 0.12);
+  --glass-fill: rgba(56, 189, 248, 0.18);
+  --glass-edge: rgba(125, 211, 252, 0.25);
+  --glass-shine: rgba(255, 255, 255, 0.12);
+
+  --bay-bg: #0E151D;
+  --bay-grid-minor: rgba(56, 189, 248, 0.055);
+  --bay-grid-major: rgba(56, 189, 248, 0.12);
 }
 
 @layer base {
@@ -94,13 +93,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Ambient subtle emerald mesh backdrop */
+/* Ambient subtle cyan & mint mesh backdrop */
 .app-mesh-bg {
   background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 14% 8%, rgba(72, 184, 159, 0.10) 0%, transparent 42%),
-    radial-gradient(circle at 86% 12%, rgba(15, 74, 64, 0.12) 0%, transparent 40%),
-    radial-gradient(circle at 50% 90%, rgba(72, 184, 159, 0.07) 0%, transparent 48%);
+    radial-gradient(circle at 86% 4%, rgba(14, 165, 233, 0.15) 0%, transparent 44%),
+    radial-gradient(circle at 12% 32%, rgba(16, 185, 129, 0.08) 0%, transparent 44%),
+    radial-gradient(circle at 55% 92%, rgba(56, 189, 248, 0.09) 0%, transparent 48%);
   background-attachment: fixed;
 }
 
@@ -112,7 +111,7 @@
   border: 1px solid var(--line);
   box-shadow:
     inset 0 1px 0 var(--glass-shine),
-    0 12px 32px -12px rgba(0, 0, 0, 0.28);
+    0 12px 28px -12px rgba(12, 74, 110, 0.14);
 }
 
 .liquid-glass-elevated {
@@ -122,7 +121,7 @@
   border: 1px solid var(--glass-edge);
   box-shadow:
     inset 0 1px 0 var(--glass-shine),
-    0 20px 50px -12px rgba(0, 0, 0, 0.45);
+    0 20px 44px -12px rgba(12, 74, 110, 0.22);
 }
 
 /* Floating Apple Music Bottom Tab Capsule */
@@ -133,7 +132,7 @@
   border: 1px solid var(--tab-bar-edge);
   box-shadow:
     inset 0 1px 0 var(--glass-shine),
-    0 16px 40px -8px rgba(0, 0, 0, 0.48);
+    0 16px 36px -8px rgba(12, 74, 110, 0.20);
 }
 
 /* Precision blueprint coordinate grid for service bay */

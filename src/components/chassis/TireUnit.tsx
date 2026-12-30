@@ -71,8 +71,8 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
   const isOuterDual = tire.sub_position === 'outer';
   const rawLeaderStartX = isLeft ? x - halfW - 3 : x + halfW + 3;
   const clampedOutwardPillX = isLeft
-    ? Math.max(8, x - halfW - 22 - pillWidth)
-    : Math.min(412 - pillWidth, x + halfW + 22);
+    ? Math.max(20, x - halfW - 22 - pillWidth)
+    : Math.min(400 - pillWidth, x + halfW + 22);
   const clampedOutwardEndX = isLeft
     ? clampedOutwardPillX + pillWidth
     : clampedOutwardPillX;
@@ -87,190 +87,150 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
         isLeft ? x - halfW - 14 : x + halfW + 14
       } ${y - 12} L ${clampedOutwardEndX} ${y - 12}`;
   const pillX = isOuterDual
-    ? Math.max(8, Math.min(412 - pillWidth, isLeft ? x - 12 : x - pillWidth + 12))
+    ? Math.max(20, Math.min(400 - pillWidth, isLeft ? x - 12 : x - pillWidth + 12))
     : clampedOutwardPillX;
   const pillY = isOuterDual ? y - halfH - 45 : y - 26;
 
-  return (
-    <motion.g
-      className="cursor-pointer select-none"
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(tire);
-      }}
-      initial={false}
-      animate={{
-        opacity: dimmed ? 0.28 : 1,
-        scale: isSelected ? 1.06 : 1,
-      }}
-      whileHover={{ scale: isSelected ? 1.07 : 1.04 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-      style={{ transformOrigin: `${x}px ${y}px` }}
-      role="button"
-      tabIndex={0}
-      aria-label={`${tire.axle_id} ${tire.side} ${tire.sub_position} ${tire.tire_type}`}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
+    return (
+      <g
+        className="cursor-pointer select-none transition-opacity duration-150"
+        style={{ opacity: dimmed ? 0.28 : 1 }}
+        onClick={(e) => {
+          e.stopPropagation();
           onSelect(tire);
-        }
-      }}
-    >
-      {/* Soft radial green spotlight beneath selected wheel */}
-      {isSelected && (
-        <motion.ellipse
-          cx={x}
-          cy={y}
-          rx={width * 1.15}
-          ry={height * 0.85}
-          fill="url(#selectedTireSpotlight)"
-          initial={{ opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 0.95, scale: 1 }}
-          transition={{ duration: 0.3 }}
-        />
-      )}
-
-      {/* Expanding green radar pulse ring when selected */}
-      {isSelected && (
-        <motion.rect
-          x={x - halfW - 5}
-          y={y - halfH - 5}
-          width={width + 10}
-          height={height + 10}
-          rx={8}
-          fill="none"
-          stroke="#10B981"
-          strokeWidth={1.6}
-          initial={{ opacity: 0.85, scale: 0.96 }}
-          animate={{ opacity: [0.85, 0], scale: [0.98, 1.32] }}
-          transition={{ duration: 1.7, repeat: Infinity, ease: 'easeOut' }}
-          style={{ transformOrigin: `${x}px ${y}px` }}
-        />
-      )}
-
-      {/* Confirmation green burst ring right after tire replacement */}
-      {justReplaced && (
-        <motion.rect
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label={`${tire.axle_id} ${tire.side} ${tire.sub_position} ${tire.tire_type}`}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect(tire);
+          }
+        }}
+      >
+        {/* Invisible expanded tap target */}
+        <rect
           x={x - halfW - 6}
           y={y - halfH - 6}
           width={width + 12}
           height={height + 12}
-          rx={9}
-          fill="rgba(16, 185, 129, 0.22)"
-          stroke="#059669"
-          strokeWidth={2.5}
-          initial={{ opacity: 1, scale: 0.9 }}
-          animate={{ opacity: 0, scale: 1.45 }}
-          transition={{ duration: 0.9, ease: 'easeOut' }}
-          style={{ transformOrigin: `${x}px ${y}px` }}
+          fill="transparent"
         />
-      )}
 
-      {/* Tire drop shadow */}
-      <rect
-        x={x - halfW + 1.5}
-        y={y - halfH + 2.5}
-        width={width}
-        height={height}
-        rx={5}
-        fill="rgba(10, 31, 22, 0.24)"
-      />
-
-      {/* Sculpted 3D tire body */}
-      <rect
-        x={x - halfW}
-        y={y - halfH}
-        width={width}
-        height={height}
-        rx={5}
-        fill="url(#tireRubberGrad)"
-        stroke={isSelected ? '#10B981' : colors.stroke}
-        strokeWidth={isSelected ? 2.2 : 1.7}
-      />
-
-      {/* Sidewall contour highlight */}
-      <rect
-        x={x - halfW + 2.5}
-        y={y - halfH + 2.5}
-        width={width - 5}
-        height={height - 5}
-        rx={3}
-        fill="none"
-        stroke="rgba(255,255,255,0.12)"
-        strokeWidth={0.8}
-      />
-
-      {/* Tread grooves — clipped inside tire casing with subtle rolling motion when selected */}
-      <defs>
-        <clipPath id={`clip-${tire.id}`}>
-          <rect
-            x={x - halfW + 2}
-            y={y - halfH + 2}
-            width={width - 4}
-            height={height - 4}
-            rx={3}
-          />
-        </clipPath>
-      </defs>
-
-      <g clipPath={`url(#clip-${tire.id})`}>
-        <motion.g
-          animate={isSelected ? { y: [0, 8] } : { y: 0 }}
-          transition={
-            isSelected
-              ? { duration: 1.1, repeat: Infinity, ease: 'linear' }
-              : { duration: 0.2 }
-          }
-        >
-          {[-24, -16, -8, 0, 8, 16, 24].map((offset) => (
-            <g key={offset}>
-              <line
-                x1={x - halfW + 3}
-                y1={y + offset}
-                x2={x - 1.5}
-                y2={y + offset + 2.5}
-                stroke="rgba(255,255,255,0.19)"
-                strokeWidth={1.3}
-                strokeLinecap="round"
-              />
-              <line
-                x1={x + 1.5}
-                y1={y + offset + 2.5}
-                x2={x + halfW - 3}
-                y2={y + offset}
-                stroke="rgba(255,255,255,0.19)"
-                strokeWidth={1.3}
-                strokeLinecap="round"
-              />
-            </g>
-          ))}
-        </motion.g>
-
-        {/* Vertical green laser scan sweep on selected tire */}
+        {/* Soft radial cyan spotlight beneath selected wheel */}
         {isSelected && (
-          <motion.g
-            initial={{ y: -halfH }}
-            animate={{ y: [-halfH, halfH, -halfH] }}
-            transition={{ duration: 2.0, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            <rect
-              x={x - halfW}
-              y={y - 4}
-              width={width}
-              height={8}
-              fill="url(#laserSweepGrad)"
+          <ellipse
+            cx={x}
+            cy={y}
+            rx={width * 1.15}
+            ry={height * 0.85}
+            fill="url(#selectedTireSpotlight)"
+          />
+        )}
+
+        {/* Lightweight static selection halo (no infinite GPU loop over SVG) */}
+        {isSelected && (
+          <rect
+            x={x - halfW - 5}
+            y={y - halfH - 5}
+            width={width + 10}
+            height={height + 10}
+            rx={8}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth={1.8}
+            opacity={0.7}
+          />
+        )}
+
+        {/* Confirmation burst ring right after tire replacement */}
+        {justReplaced && (
+          <motion.rect
+            x={x - halfW - 6}
+            y={y - halfH - 6}
+            width={width + 12}
+            height={height + 12}
+            rx={9}
+            fill="rgba(16, 185, 129, 0.22)"
+            stroke="#10B981"
+            strokeWidth={2.5}
+            initial={{ opacity: 1, scale: 0.92 }}
+            animate={{ opacity: 0, scale: 1.38 }}
+            transition={{ duration: 0.7, ease: 'easeOut' }}
+            style={{ transformOrigin: `${x}px ${y}px` }}
+          />
+        )}
+
+        {/* Tire drop shadow */}
+        <rect
+          x={x - halfW + 1.5}
+          y={y - halfH + 2.5}
+          width={width}
+          height={height}
+          rx={5}
+          fill="rgba(10, 31, 40, 0.22)"
+        />
+
+        {/* Sculpted 3D tire body */}
+        <rect
+          x={x - halfW}
+          y={y - halfH}
+          width={width}
+          height={height}
+          rx={5}
+          fill="url(#tireRubberGrad)"
+          stroke={isSelected ? 'var(--accent)' : colors.stroke}
+          strokeWidth={isSelected ? 2.4 : 1.7}
+        />
+
+        {/* Sidewall contour highlight */}
+        <rect
+          x={x - halfW + 2.5}
+          y={y - halfH + 2.5}
+          width={width - 5}
+          height={height - 5}
+          rx={3}
+          fill="none"
+          stroke="rgba(255,255,255,0.12)"
+          strokeWidth={0.8}
+        />
+
+        {/* Static crisp tread grooves (zero per-frame clipPath repaint lag) */}
+        {[-16, -8, 0, 8, 16].map((offset) => (
+          <g key={offset}>
+            <line
+              x1={x - halfW + 3}
+              y1={y + offset}
+              x2={x - 1.5}
+              y2={y + offset + 2.5}
+              stroke="rgba(255,255,255,0.19)"
+              strokeWidth={1.3}
+              strokeLinecap="round"
             />
             <line
-              x1={x - halfW}
-              y1={y}
-              x2={x + halfW}
-              y2={y}
-              stroke="#34D399"
-              strokeWidth={1.6}
+              x1={x + 1.5}
+              y1={y + offset + 2.5}
+              x2={x + halfW - 3}
+              y2={y + offset}
+              stroke="rgba(255,255,255,0.19)"
+              strokeWidth={1.3}
+              strokeLinecap="round"
             />
-          </motion.g>
+          </g>
+        ))}
+
+        {/* Selected scan line accent */}
+        {isSelected && (
+          <line
+            x1={x - halfW + 2}
+            y1={y}
+            x2={x + halfW - 2}
+            y2={y}
+            stroke="var(--accent-strong)"
+            strokeWidth={1.8}
+          />
         )}
-      </g>
 
       {/* Center wear status indicator bar */}
       <rect
@@ -297,32 +257,26 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
         </text>
       )}
 
-      {/* Animated SVG leader line & floating telemetry pill */}
+      {/* Lightweight floating telemetry pill */}
       {isSelected && isPairHighlightLeader && (
         <g pointerEvents="none">
-          <motion.path
+          <path
             d={leaderPath}
             fill="none"
-            stroke="#059669"
+            stroke="var(--accent)"
             strokeWidth={1.5}
             strokeLinecap="round"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
           />
-          <motion.circle
+          <circle
             cx={leaderStartX}
             cy={leaderStartY}
             r={2.5}
-            fill="#10B981"
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.2 }}
+            fill="var(--accent)"
           />
           <motion.g
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.16, duration: 0.22 }}
+            transition={{ duration: 0.16 }}
           >
             <rect
               x={pillX}
@@ -330,8 +284,8 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
               width={pillWidth}
               height={28}
               rx={7}
-              fill="#0A1F16"
-              stroke="#10B981"
+              fill="#0D2231"
+              stroke="var(--accent)"
               strokeWidth={1.1}
             />
             <circle cx={pillX + 10} cy={pillY + 9} r={2.6} fill={colors.dot} />
@@ -342,7 +296,7 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
               fontFamily="Plus Jakarta Sans, sans-serif"
               fontWeight="700"
               letterSpacing="0.06em"
-              fill="#A7F3D0"
+              fill="#7DD3FC"
             >
               {tire.tire_type.toUpperCase()}
             </text>
@@ -359,7 +313,7 @@ const TireUnitComponent: React.FC<TireUnitProps> = ({
           </motion.g>
         </g>
       )}
-    </motion.g>
+    </g>
   );
 };
 

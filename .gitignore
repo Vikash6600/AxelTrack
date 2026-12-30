@@ -1,6 +1,18 @@
 # Dependencies
 node_modules/
+mobile/node_modules/
 .pnpm-store/
+
+# Expo / Mobile build artifacts
+mobile/.expo/
+mobile/dist/
+mobile/android/
+mobile/ios/
+mobile/*.jks
+mobile/*.p8
+mobile/*.p12
+mobile/*.key
+mobile/*.mobileprovision
 
 # Production builds & TypeScript cache
 dist/

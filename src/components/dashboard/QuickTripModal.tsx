@@ -1,7 +1,9 @@
+import { validDate } from '../../../mobile/src/utils/fleetSync';
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Route, UserPlus, X } from 'lucide-react';
-import type { Driver, RouteMaster, Vehicle } from '../../types/fleet';
+import { Route, UserPlus, X } from 'lucide-react';
+import type { LogTripInput } from '../../store/useFleetStore';
+import type { Driver, RouteMaster, Trip, Vehicle } from '../../types/fleet';
 import {
   formatIndianNumber,
   formatKm,
@@ -9,6 +11,8 @@ import {
   todayIsoDate,
 } from '../../utils/format';
 import { computeTripBenchmarkStatus } from '../../utils/telemetry';
+import { TripActionButton } from './TripActionButton';
+import { useTripDialogKeyboard } from './useTripDialogKeyboard';
 
 interface QuickTripModalProps {
   isOpen: boolean;
@@ -17,19 +21,8 @@ interface QuickTripModalProps {
   drivers: Driver[];
   routes: RouteMaster[];
   onClose: () => void;
-  onLogTrip: (payload: {
-    vehicle_id: string;
-    driver_id?: string;
-    new_driver_name?: string;
-    new_driver_phone?: string;
-    route_id?: string;
-    route: string;
-    start_odo: number;
-    end_odo: number;
-    diesel_liters: number;
-    completed_at: string;
-    notes?: string;
-  }) => { ok: boolean; error?: string };
+  onLogTrip: (payload: LogTripInput) => { ok: true; trip: Trip } | { ok: false; error: string };
+  onCompleted: (trip: Trip) => void;
 }
 
 export const QuickTripModal: React.FC<QuickTripModalProps> = ({
@@ -40,12 +33,13 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
   routes,
   onClose,
   onLogTrip,
+  onCompleted,
 }) => {
   const [vehicleId, setVehicleId] = useState(defaultVehicleId);
   const activeVehicle =
     vehicles.find((v) => v.id === vehicleId) ?? vehicles[0];
 
-  const [driverMode, setDriverMode] = useState<'existing' | 'new'>('existing');
+  const [driverMode, setDriverMode] = useState<'existing' | 'new'>(drivers.length ? 'existing' : 'new');
   const [driverId, setDriverId] = useState<string>(drivers[0]?.id ?? '');
   const [newDriverName, setNewDriverName] = useState('');
   const [newDriverPhone, setNewDriverPhone] = useState('');
@@ -54,7 +48,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
     (r) => r.name === activeVehicle?.active_route
   );
   const [selectedRouteId, setSelectedRouteId] = useState<string>(
-    initialMatchedRoute?.id ?? routes[0]?.id ?? 'custom'
+    initialMatchedRoute?.id ?? 'custom'
   );
   const [route, setRoute] = useState(
     initialMatchedRoute?.name ?? activeVehicle?.active_route ?? ''
@@ -68,8 +62,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
   const [completedAt, setCompletedAt] = useState<string>(todayIsoDate());
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  if (!isOpen || !activeVehicle) return null;
+  const { dialogRef, onKeyDown } = useTripDialogKeyboard(isOpen, onClose);
 
   const handleVehicleChange = (nextId: string) => {
     setVehicleId(nextId);
@@ -77,10 +70,13 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
     if (v) {
       setStartOdo(String(v.current_odometer));
       const matched = routes.find((r) => r.name === v.active_route);
-      if (matched) {
-        setSelectedRouteId(matched.id);
-        setRoute(matched.name);
-      }
+      setSelectedRouteId(matched?.id ?? 'custom');
+      setRoute(v.active_route);
+      setCompletedAt(todayIsoDate());
+      setEndOdo('');
+      setDieselLiters('');
+      setNotes('');
+      setError(null);
     }
   };
 
@@ -92,7 +88,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
     }
   };
 
-  const startNum = Number(startOdo);
+  const startNum = startOdo.trim() ? Number(startOdo) : NaN;
   const endNum = Number(endOdo);
   const dieselNum = Number(dieselLiters);
   const validPreview =
@@ -116,10 +112,15 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
     );
   }, [validPreview, previewMileage, selectedRouteId, route, routes]);
 
+  if (!isOpen || !activeVehicle) return null;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
+    if (!validDate(completedAt)) return setError('Enter a valid handover date (YYYY-MM-DD).');
+    if (!Number.isSafeInteger(startNum) || startNum < 0) return setError('Enter a starting odometer in whole kilometres.');
+    if (!Number.isSafeInteger(endNum)) return setError('Enter a closing odometer in whole kilometres.');
     const res = onLogTrip({
       vehicle_id: activeVehicle.id,
       driver_id: driverMode === 'existing' ? driverId : undefined,
@@ -127,10 +128,10 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
       new_driver_phone: driverMode === 'new' ? newDriverPhone : undefined,
       route_id: selectedRouteId !== 'custom' ? selectedRouteId : undefined,
       route,
-      start_odo: Number(startOdo),
+      start_odo: startNum,
       end_odo: Number(endOdo),
       diesel_liters: Number(dieselLiters),
-      completed_at: completedAt || todayIsoDate(),
+      completed_at: completedAt,
       notes: notes.trim() || undefined,
     });
 
@@ -139,7 +140,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
       return;
     }
 
-    onClose();
+    onCompleted(res.trip);
   };
 
   const inputStyle = {
@@ -155,12 +156,18 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
         onClick={onClose}
       >
         <motion.div
+          ref={dialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log trip"
+          onKeyDown={onKeyDown}
           initial={{ opacity: 0, scale: 0.96, y: 14 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 14 }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-xl rounded-3xl liquid-glass-elevated overflow-hidden max-h-[90vh] flex flex-col"
+          className="w-full max-w-xl rounded-3xl liquid-glass-elevated overflow-hidden max-h-[90dvh] flex flex-col"
         >
           <div
             className="flex items-center justify-between px-5 py-4 border-b"
@@ -168,7 +175,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
           >
             <div className="flex items-center gap-2.5">
               <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center"
+                className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center"
                 style={{
                   backgroundColor: 'var(--accent)',
                   color: 'var(--on-accent)',
@@ -181,20 +188,15 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
                   className="text-sm font-bold"
                   style={{ color: 'var(--ink)' }}
                 >
-                  Log Completed Round Trip
+                  Log trip
                 </h3>
-                <p
-                  className="text-xs"
-                  style={{ color: 'var(--ink-muted)' }}
-                >
-                  Auto-updates odometer, tires, oils &amp; diesel register
-                </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl cursor-pointer"
+              aria-label="Close trip form"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl cursor-pointer"
               style={{ color: 'var(--ink-muted)' }}
             >
               <X className="w-4 h-4" />
@@ -202,7 +204,9 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
           </div>
 
           <form
+            noValidate
             onSubmit={handleSubmit}
+            onChange={() => { if (error) setError(null); }}
             className="p-5 space-y-3.5 overflow-y-auto"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -214,6 +218,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
                   Lorry
                 </label>
                 <select
+                  aria-label="Lorry"
                   value={activeVehicle.id}
                   onChange={(e) => handleVehicleChange(e.target.value)}
                   className="w-full px-3 py-2 text-xs font-bold font-mono-tabular border rounded-xl focus:outline-none"
@@ -250,6 +255,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
 
                 {driverMode === 'existing' ? (
                   <select
+                    aria-label="Handover driver"
                     value={driverId}
                     onChange={(e) => setDriverId(e.target.value)}
                     className="w-full px-3 py-2 text-xs font-medium border rounded-xl focus:outline-none"
@@ -292,20 +298,29 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
               >
                 Route (Route Master)
               </label>
-              <select
-                value={selectedRouteId}
-                onChange={(e) => handleRouteChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-medium border rounded-xl focus:outline-none"
-                style={inputStyle}
-              >
-                {routes.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} (Target {r.target_mileage_kml.toFixed(2)} km/L)
-                  </option>
-                ))}
-                <option value="custom">Custom Route Corridor...</option>
-              </select>
-
+              <div className="relative rounded-xl border focus-within:ring-2 focus-within:ring-cyan-600" style={inputStyle}>
+                <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium" aria-hidden="true">
+                  <span className="break-words min-w-0">
+                    {selectedRouteId === 'custom' ? 'Custom Route Corridor...' : (
+                      <>{route} · Target {routes.find(r => r.id === selectedRouteId)?.target_mileage_kml.toFixed(2)} km/L</>
+                    )}
+                  </span>
+                  <span>▾</span>
+                </div>
+                <select
+                  aria-label="Route (Route Master)"
+                  value={selectedRouteId}
+                  onChange={(e) => handleRouteChange(e.target.value)}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                >
+                  {routes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} (Target {r.target_mileage_kml.toFixed(2)} km/L)
+                    </option>
+                  ))}
+                  <option value="custom">Custom Route Corridor...</option>
+                </select>
+              </div>
               {selectedRouteId === 'custom' && (
                 <input
                   type="text"
@@ -318,7 +333,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
               <div>
                 <label
                   className="block text-[11px] font-semibold mb-1"
@@ -329,6 +344,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
                 <input
                   type="number"
                   min={0}
+                  aria-label="Starting odometer"
                   value={startOdo}
                   onChange={(e) => setStartOdo(e.target.value)}
                   className="w-full px-3 py-2 text-xs font-mono-tabular border rounded-xl focus:outline-none"
@@ -345,6 +361,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
                 <input
                   type="number"
                   min={0}
+                  aria-label="Closing odometer"
                   value={endOdo}
                   onChange={(e) => setEndOdo(e.target.value)}
                   placeholder={`> ${formatIndianNumber(
@@ -363,10 +380,14 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
                 </label>
                 <input
                   type="number"
-                  min={1}
-                  step="0.1"
+                  min={0.1}
+                  step="0.01"
+                  aria-label="Diesel filled"
                   value={dieselLiters}
-                  onChange={(e) => setDieselLiters(e.target.value)}
+                  onChange={(e) => {
+                    setDieselLiters(e.target.value);
+                    if (error) setError(null);
+                  }}
                   placeholder="e.g. 920"
                   className="w-full px-3 py-2 text-xs font-mono-tabular border rounded-xl focus:outline-none"
                   style={inputStyle}
@@ -381,6 +402,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
                 </label>
                 <input
                   type="date"
+                  aria-label="Handover date"
                   value={completedAt}
                   onChange={(e) => setCompletedAt(e.target.value)}
                   className="w-full px-3 py-2 text-xs font-mono-tabular border rounded-xl focus:outline-none"
@@ -436,6 +458,7 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
 
             {error && (
               <div
+                role="alert"
                 className="p-2.5 rounded-xl border text-xs font-medium"
                 style={{
                   backgroundColor: 'var(--absent-soft)',
@@ -448,29 +471,8 @@ export const QuickTripModal: React.FC<QuickTripModalProps> = ({
             )}
 
             <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold rounded-xl border cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--line)',
-                  color: 'var(--ink-muted)',
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--on-accent)',
-                }}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Save Trip &amp; Sync
-              </button>
+              <TripActionButton variant="secondary" onClick={onClose}>Cancel</TripActionButton>
+              <TripActionButton type="submit">Complete trip</TripActionButton>
             </div>
           </form>
         </motion.div>

@@ -5,7 +5,6 @@ import {
   Award,
   Filter,
   Fuel,
-  Plus,
   Route,
   Search,
   Truck,
@@ -22,6 +21,7 @@ import {
   computeRouteStats,
   computeTripBenchmarkStatus,
 } from '../../utils/telemetry';
+import { LogTripButton } from './TripActionButton';
 
 interface DieselTripMasterPanelProps {
   vehicles: Vehicle[];
@@ -147,258 +147,18 @@ const DieselTripMasterPanelComponent: React.FC<DieselTripMasterPanelProps> = ({
 
   return (
     <div className="max-w-[1060px] mx-auto space-y-5">
-      {/* Header + Add Handover CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1
-            className="text-xl sm:text-2xl font-extrabold tracking-tight"
-            style={{ color: 'var(--ink)' }}
-          >
-            Diesel &amp; Trip Details Master
-          </h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-            Full-tank handover register across lorries, drivers, and routes
-            (liters &amp; km/L only)
-          </p>
+      <h1 className="text-[27px] font-bold tracking-tight">Trip register</h1>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="liquid-glass rounded-3xl p-4">
+          <span className="text-xs text-[var(--ink-muted)]">Completed trips</span>
+          <strong className="block text-xl">{totals.count}</strong>
         </div>
-        <button
-          type="button"
-          onClick={onOpenQuickTrip}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-          style={{
-            backgroundColor: 'var(--accent)',
-            color: 'var(--on-accent)',
-          }}
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Log Handover Trip
-        </button>
-      </div>
-
-      {/* Diesel Summary KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-2xl liquid-glass">
-          <div
-            className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            Handover Trips
-          </div>
-          <div
-            className="text-xl font-extrabold font-mono-tabular mt-0.5"
-            style={{ color: 'var(--ink)' }}
-          >
-            {totals.count}
-          </div>
-        </div>
-        <div className="p-3.5 rounded-2xl liquid-glass">
-          <div
-            className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            Total Distance
-          </div>
-          <div
-            className="text-xl font-extrabold font-mono-tabular mt-0.5"
-            style={{ color: 'var(--ink)' }}
-          >
-            {formatKm(totals.distance)}
-          </div>
-        </div>
-        <div className="p-3.5 rounded-2xl liquid-glass">
-          <div
-            className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            Total Diesel
-          </div>
-          <div
-            className="text-xl font-extrabold font-mono-tabular mt-0.5"
-            style={{ color: 'var(--ink)' }}
-          >
-            {formatIndianNumber(totals.diesel)} L
-          </div>
-        </div>
-        <div
-          className="p-3.5 rounded-2xl border"
-          style={{
-            backgroundColor: 'var(--present-soft)',
-            borderColor: 'var(--line)',
-          }}
-        >
-          <div
-            className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: 'var(--present)' }}
-          >
-            Average Mileage
-          </div>
-          <div
-            className="text-xl font-extrabold font-mono-tabular mt-0.5"
-            style={{ color: 'var(--present)' }}
-          >
-            {formatMileage(totals.avgMileage)}
-          </div>
+        <div className="liquid-glass rounded-3xl p-4">
+          <span className="text-xs text-[var(--ink-muted)]">Distance</span>
+          <strong className="block text-lg sm:text-xl">{formatKm(totals.distance)}</strong>
         </div>
       </div>
-
-      {/* By-Lorry & By-Route Quick Efficiency Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="p-4 rounded-3xl liquid-glass space-y-2.5">
-          <div
-            className="flex items-center gap-1.5 text-xs font-bold"
-            style={{ color: 'var(--ink)' }}
-          >
-            <Truck className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            Diesel Efficiency by Lorry
-          </div>
-          <div className="space-y-1.5">
-            {truckBreakdown.map((item) => (
-              <div
-                key={item.vehicle.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
-                style={{ backgroundColor: 'var(--surface-muted)' }}
-              >
-                <span
-                  className="font-mono-tabular font-bold"
-                  style={{ color: 'var(--ink)' }}
-                >
-                  {item.vehicle.reg_number}
-                </span>
-                <span
-                  className="text-[11px] font-mono-tabular"
-                  style={{ color: 'var(--ink-muted)' }}
-                >
-                  {formatIndianNumber(item.diesel)} L
-                </span>
-                <span
-                  className="font-mono-tabular font-bold"
-                  style={{ color: 'var(--present)' }}
-                >
-                  {formatMileage(item.avg)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="p-4 rounded-3xl liquid-glass space-y-2.5">
-          <div
-            className="flex items-center gap-1.5 text-xs font-bold"
-            style={{ color: 'var(--ink)' }}
-          >
-            <Route className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            Diesel Efficiency by Route
-          </div>
-          <div className="space-y-1.5">
-            {routeStats.map((rs) => (
-              <div
-                key={rs.route.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
-                style={{ backgroundColor: 'var(--surface-muted)' }}
-              >
-                <span
-                  className="font-semibold truncate"
-                  style={{ color: 'var(--ink)' }}
-                >
-                  {rs.route.name}
-                </span>
-                <span
-                  className="font-mono-tabular font-bold shrink-0"
-                  style={{ color: 'var(--present)' }}
-                >
-                  {rs.avgMileage > 0 ? formatMileage(rs.avgMileage) : '—'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Driver-Wise Mileage Comparison */}
-      <div className="p-4 rounded-3xl liquid-glass space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div
-            className="flex items-center gap-1.5 text-xs font-bold"
-            style={{ color: 'var(--ink)' }}
-          >
-            <Award className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            Driver-Wise Mileage Comparison
-          </div>
-          <span
-            className="text-[11px] font-mono-tabular"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            Fleet-wide avg km/L
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {driverStats.map((stat, idx) => {
-            const ratio = Math.min(1, stat.avgMileage / maxDriverMileage);
-            return (
-              <div
-                key={stat.driver.id}
-                className="p-3 rounded-2xl border space-y-1.5"
-                style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--line)',
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-5 h-5 rounded-md border flex items-center justify-center text-[10px] font-mono-tabular font-bold shrink-0"
-                      style={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--line)',
-                        color: 'var(--accent)',
-                      }}
-                    >
-                      #{idx + 1}
-                    </span>
-                    <span
-                      className="text-xs font-bold truncate"
-                      style={{ color: 'var(--ink)' }}
-                    >
-                      {stat.driver.name}
-                    </span>
-                  </div>
-                  <span
-                    className="text-xs font-extrabold font-mono-tabular shrink-0"
-                    style={{ color: 'var(--present)' }}
-                  >
-                    {formatMileage(stat.avgMileage)}
-                  </span>
-                </div>
-                <div
-                  className="w-full h-1.5 rounded-full overflow-hidden"
-                  style={{ backgroundColor: 'var(--surface)' }}
-                >
-                  <motion.div
-                    className="h-full w-full rounded-full"
-                    style={{
-                      backgroundColor: 'var(--present)',
-                      transformOrigin: 'left',
-                    }}
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: ratio }}
-                    transition={{ duration: 0.45, ease: 'easeOut' }}
-                  />
-                </div>
-                <div
-                  className="flex items-center justify-between text-[10px] font-mono-tabular"
-                  style={{ color: 'var(--ink-muted)' }}
-                >
-                  <span>
-                    {stat.tripCount} trips · {formatKm(stat.totalDistanceKm)}
-                  </span>
-                  <span>{formatIndianNumber(stat.totalDieselLiters)} L</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
+      <div className="grid"><LogTripButton onClick={onOpenQuickTrip} /></div>
       {/* Search & Filter Controls */}
       <div className="p-3.5 rounded-2xl liquid-glass space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -621,6 +381,168 @@ const DieselTripMasterPanelComponent: React.FC<DieselTripMasterPanelProps> = ({
           </button>
         )}
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="liquid-glass rounded-3xl p-4">Diesel filled<strong className="block">{formatIndianNumber(totals.diesel)} L</strong></div>
+        <div className="liquid-glass rounded-3xl p-4">Fleet mileage<strong className="block">{formatMileage(totals.avgMileage)}</strong></div>
+      </div>
+      {/* By-Lorry & By-Route Quick Efficiency Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="p-4 rounded-3xl liquid-glass space-y-2.5">
+          <div
+            className="flex items-center gap-1.5 text-xs font-bold"
+            style={{ color: 'var(--ink)' }}
+          >
+            <Truck className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            Diesel Efficiency by Lorry
+          </div>
+          <div className="space-y-1.5">
+            {truckBreakdown.map((item) => (
+              <div
+                key={item.vehicle.id}
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
+                style={{ backgroundColor: 'var(--surface-muted)' }}
+              >
+                <span
+                  className="font-mono-tabular font-bold"
+                  style={{ color: 'var(--ink)' }}
+                >
+                  {item.vehicle.reg_number}
+                </span>
+                <span
+                  className="text-[11px] font-mono-tabular"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
+                  {formatIndianNumber(item.diesel)} L
+                </span>
+                <span
+                  className="font-mono-tabular font-bold"
+                  style={{ color: 'var(--present)' }}
+                >
+                  {formatMileage(item.avg)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-4 rounded-3xl liquid-glass space-y-2.5">
+          <div
+            className="flex items-center gap-1.5 text-xs font-bold"
+            style={{ color: 'var(--ink)' }}
+          >
+            <Route className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            Diesel Efficiency by Route
+          </div>
+          <div className="space-y-1.5">
+            {routeStats.map((rs) => (
+              <div
+                key={rs.route.id}
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
+                style={{ backgroundColor: 'var(--surface-muted)' }}
+              >
+                <span
+                  className="font-semibold truncate"
+                  style={{ color: 'var(--ink)' }}
+                >
+                  {rs.route.name}
+                </span>
+                <span
+                  className="font-mono-tabular font-bold shrink-0"
+                  style={{ color: 'var(--present)' }}
+                >
+                  {rs.avgMileage > 0 ? formatMileage(rs.avgMileage) : '—'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Driver-Wise Mileage Comparison */}
+      <div className="p-4 rounded-3xl liquid-glass space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div
+            className="flex items-center gap-1.5 text-xs font-bold"
+            style={{ color: 'var(--ink)' }}
+          >
+            <Award className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            Driver-Wise Mileage Comparison
+          </div>
+          <span
+            className="text-[11px] font-mono-tabular"
+            style={{ color: 'var(--ink-muted)' }}
+          >
+            Fleet-wide avg km/L
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {driverStats.map((stat, idx) => {
+            const ratio = Math.min(1, stat.avgMileage / maxDriverMileage);
+            return (
+              <div
+                key={stat.driver.id}
+                className="p-3 rounded-2xl border space-y-1.5"
+                style={{
+                  backgroundColor: 'var(--surface-muted)',
+                  borderColor: 'var(--line)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-5 h-5 rounded-md border flex items-center justify-center text-[10px] font-mono-tabular font-bold shrink-0"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--line)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      #{idx + 1}
+                    </span>
+                    <span
+                      className="text-xs font-bold truncate"
+                      style={{ color: 'var(--ink)' }}
+                    >
+                      {stat.driver.name}
+                    </span>
+                  </div>
+                  <span
+                    className="text-xs font-extrabold font-mono-tabular shrink-0"
+                    style={{ color: 'var(--present)' }}
+                  >
+                    {formatMileage(stat.avgMileage)}
+                  </span>
+                </div>
+                <div
+                  className="w-full h-1.5 rounded-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--surface)' }}
+                >
+                  <motion.div
+                    className="h-full w-full rounded-full"
+                    style={{
+                      backgroundColor: 'var(--present)',
+                      transformOrigin: 'left',
+                    }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: ratio }}
+                    transition={{ duration: 0.45, ease: 'easeOut' }}
+                  />
+                </div>
+                <div
+                  className="flex items-center justify-between text-[10px] font-mono-tabular"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
+                  <span>
+                    {stat.tripCount} trips · {formatKm(stat.totalDistanceKm)}
+                  </span>
+                  <span>{formatIndianNumber(stat.totalDieselLiters)} L</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
     </div>
   );
 };
